@@ -157,6 +157,26 @@ def upload(channel_id: str) -> None:
     print("YouTube channel banner updated and API accepted the channel update.")
 
 
+def record_history(config: dict, subscribers: int) -> None:
+    """Keep one successful scheduled upload entry per Central calendar day."""
+    path = ROOT / "site" / "history.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = json.loads(path.read_text()) if path.exists() else {"updates": []}
+    today = datetime.now(TZ).date().isoformat()
+    updates = data.setdefault("updates", [])
+    entry = {
+        "date": today,
+        "season": season_for(datetime.now(TZ)),
+        "subscribers": subscribers,
+        "goal": int(config.get("goal", 500)),
+        "result": "success",
+    }
+    updates[:] = [item for item in updates if item.get("date") != today]
+    updates.append(entry)
+    updates.sort(key=lambda item: item.get("date", ""), reverse=True)
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--upload", action="store_true", help="Upload the rendered image to the authorized channel")
@@ -174,6 +194,7 @@ def main() -> int:
     render(config, subscribers)
     if args.upload:
         upload(channel_id)
+        record_history(config, subscribers)
     return 0
 
 

@@ -14,7 +14,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: daily-youtube-banner
@@ -41,4 +41,13 @@ jobs:
             python banner.py --upload --force
           else
             python banner.py --upload
+          fi
+      - name: Save successful daily update history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/history.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Record daily banner update"
+            git push
           fi
