@@ -121,7 +121,8 @@ def render(config: dict, subscribers: int) -> None:
     else:
         d.rounded_rectangle((bx, by, bx + fillw, by + bh), radius=12, fill=accent)
     if bool(config.get("showGoal", True)):
-        centered(f"{goal:,} subscriber milestone  ·  {max(0, goal-subscribers):,} to go", 905, small_font, (242, 243, 228, 235))
+        goal_name = str(config.get("goalName") or f"{goal:,} subscribers")[:60]
+        centered(f"{goal_name}  ·  {max(0, goal-subscribers):,} to go", 905, small_font, (242, 243, 228, 235))
     centered(f"A LITTLE MORE, EVERY DAY  ·  {season.upper()}", 974, font(26, mono=True), (242, 243, 228, 205))
     img.save(OUT, "PNG", optimize=True)
     print(f"Rendered {OUT} ({W}x{H}); season={season}; subscribers={subscribers}; progress={pct:.1%}")
