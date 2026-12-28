@@ -6,12 +6,15 @@ import argparse
 import json
 import os
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
 from PIL import Image, ImageDraw, ImageFont
+
+import winter
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "banner.png"
@@ -44,6 +47,11 @@ def font(size: int, serif: bool = False, mono: bool = False) -> ImageFont.FreeTy
 def render(config: dict, subscribers: int) -> None:
     now = datetime.now(TZ)
     season = season_for(now)
+    if season == "winter":
+        goal = winter.goal_for(subscribers, max(1, int(config.get("goal", 500))))
+        winter.render(subscribers, goal, now).save(OUT, "PNG", optimize=True)
+        print(f"Rendered {OUT} ({W}x{H}); season=winter; subscribers={subscribers}; goal={goal}")
+        return
     sky, horizon, accent, foliage, cottage = THEMES[season]
     img = Image.new("RGB", (W, H), sky)
     px = img.load()
@@ -88,7 +96,7 @@ def render(config: dict, subscribers: int) -> None:
             d.ellipse((x-r, y-r*2, x+r, y+r*2), fill=(*accent, rng.randrange(85, 185)))
 
     design = config.get("design", "capsule")
-    goal = max(1, int(config.get("goal", 500)))
+    goal = winter.goal_for(subscribers, max(1, int(config.get("goal", 500))))
     pct = min(1, max(0, subscribers / goal))
     headline = str(config.get("headline", "Growing together"))[:50]
     font_style = config.get("font", "modern")
@@ -121,7 +129,9 @@ def render(config: dict, subscribers: int) -> None:
     else:
         d.rounded_rectangle((bx, by, bx + fillw, by + bh), radius=12, fill=accent)
     if bool(config.get("showGoal", True)):
-        goal_name = str(config.get("goalName") or f"{goal:,} subscribers")[:60]
+        # A custom goal name only describes the configured goal, not later ones.
+        custom = config.get("goalName") if goal == int(config.get("goal", 500)) else None
+        goal_name = str(custom or f"{goal:,} subscribers")[:60]
         centered(f"{goal_name}  ·  {max(0, goal-subscribers):,} to go", 905, small_font, (242, 243, 228, 235))
     centered(f"A LITTLE MORE, EVERY DAY  ·  {season.upper()}", 974, font(26, mono=True), (242, 243, 228, 205))
     img.save(OUT, "PNG", optimize=True)
@@ -138,24 +148,51 @@ def fetch_subscribers(channel_id: str) -> int:
     return int(items[0]["statistics"]["subscriberCount"])
 
 
+def api(method: str, url: str, **kwargs) -> dict:
+    r = requests.request(method, url, timeout=120, **kwargs)
+    if not r.ok:
+        hint = ""
+        if "invalid_grant" in r.text:
+            hint = " The refresh token expired or was revoked: run get_token.py and update YOUTUBE_REFRESH_TOKEN."
+        raise RuntimeError(f"{url} returned {r.status_code}: {r.text[:1500]}{hint}")
+    return r.json()
+
+
+def own_branding(headers: dict, channel_id: str) -> dict:
+    items = api("GET", "https://www.googleapis.com/youtube/v3/channels", headers=headers,
+                params={"part": "brandingSettings", "mine": "true"}).get("items", [])
+    match = next((item for item in items if item["id"] == channel_id), None)
+    if not match:
+        raise RuntimeError("The signed-in Google account is not the channel in YOUTUBE_CHANNEL_ID. Run get_token.py and pick that channel.")
+    return match.get("brandingSettings", {})
+
+
 def upload(channel_id: str) -> None:
-    token = requests.post("https://oauth2.googleapis.com/token", data={
+    token = api("POST", "https://oauth2.googleapis.com/token", data={
         "client_id": os.environ["GOOGLE_CLIENT_ID"],
         "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
         "refresh_token": os.environ["YOUTUBE_REFRESH_TOKEN"],
         "grant_type": "refresh_token",
-    }, timeout=30)
-    token.raise_for_status()
-    headers = {"Authorization": f"Bearer {token.json()['access_token']}", "Content-Type": "image/png"}
-    with OUT.open("rb") as image:
-        result = requests.post("https://www.googleapis.com/upload/youtube/v3/channelBanners/insert", params={"uploadType": "media"}, headers=headers, data=image, timeout=120)
-    result.raise_for_status()
-    banner_url = result.json().get("url")
-    if not banner_url:
-        raise RuntimeError("YouTube did not return the uploaded banner URL")
-    updated = requests.put("https://www.googleapis.com/youtube/v3/channels", params={"part": "brandingSettings"}, headers={**headers, "Content-Type": "application/json"}, json={"id": channel_id, "brandingSettings": {"image": {"bannerExternalUrl": banner_url}}}, timeout=45)
-    updated.raise_for_status()
-    print("YouTube channel banner updated and API accepted the channel update.")
+    })
+    headers = {"Authorization": f"Bearer {token['access_token']}"}
+    before = own_branding(headers, channel_id).get("image", {}).get("bannerExternalUrl")
+    uploaded = api("POST", "https://www.googleapis.com/upload/youtube/v3/channelBanners/insert",
+                   params={"uploadType": "media"}, headers={**headers, "Content-Type": "image/png"},
+                   data=OUT.read_bytes())
+    # The upload is documented to set the banner by itself. Check that it did.
+    for _ in range(6):
+        time.sleep(5)
+        now = own_branding(headers, channel_id).get("image", {}).get("bannerExternalUrl")
+        if now and now != before:
+            print("YouTube channel banner updated.")
+            return
+    # Otherwise attach it explicitly. This request clears any channel setting it
+    # leaves out (description, keywords...), so send the current ones back too.
+    api("PUT", "https://www.googleapis.com/youtube/v3/channels", params={"part": "brandingSettings"},
+        headers=headers, json={"id": channel_id, "brandingSettings": {
+            "channel": own_branding(headers, channel_id)["channel"],
+            "image": {"bannerExternalUrl": uploaded["url"]}}})
+    print("YouTube channel banner updated through channel settings.")
 
 
 def record_history(config: dict, subscribers: int) -> None:
@@ -169,7 +206,7 @@ def record_history(config: dict, subscribers: int) -> None:
         "date": today,
         "season": season_for(datetime.now(TZ)),
         "subscribers": subscribers,
-        "goal": int(config.get("goal", 500)),
+        "goal": winter.goal_for(subscribers, max(1, int(config.get("goal", 500)))),
         "result": "success",
     }
     updates[:] = [item for item in updates if item.get("date") != today]
@@ -178,14 +215,22 @@ def record_history(config: dict, subscribers: int) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
+def updated_today() -> bool:
+    path = ROOT / "site" / "history.json"
+    data = json.loads(path.read_text()) if path.exists() else {}
+    today = datetime.now(TZ).date().isoformat()
+    return any(item.get("date") == today for item in data.get("updates", []))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--upload", action="store_true", help="Upload the rendered image to the authorized channel")
-    parser.add_argument("--force", action="store_true", help="Allow upload outside midnight Central (for manual dispatch)")
+    parser.add_argument("--force", action="store_true", help="Upload now, whatever the time (for manual dispatch)")
     args = parser.parse_args()
     now = datetime.now(TZ)
-    if args.upload and not args.force and (now.hour != 0 or now.minute > 9):
-        print(f"Skip: it is {now:%H:%M} in America/Chicago, not the midnight window.")
+    # GitHub often starts scheduled jobs late, so accept any morning hour, once a day.
+    if args.upload and not args.force and (now.hour >= 12 or updated_today()):
+        print(f"Skip: it is {now:%H:%M} in America/Chicago, or today's banner is already up.")
         return 0
     config = json.loads((ROOT / "design.json").read_text())
     channel_id = os.environ.get("YOUTUBE_CHANNEL_ID", "").strip()
