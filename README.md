@@ -1,31 +1,25 @@
 # Peme969 YouTube Banner Studio
 
-A small static design studio for a 2560 × 1440 YouTube channel banner, plus a Python renderer and a scheduled GitHub Actions job that can publish the current seasonal banner directly to YouTube. The editor has no server and stores its working state in the current browser.
+The banner editor is hosted as Cloudflare Worker static assets. The Python renderer and GitHub Actions workflow update the actual YouTube channel banner daily.
 
-## What is here
+## Deploy the editor with Cloudflare Workers
 
-- `index.html`, `styles.css`, `app.js`: responsive editor with Minimal, Milestones, Dot trail and Orbit progress treatments; typography, headline, subscriber count and goal controls; live seasonal preview; PNG and `design.json` exports.
-- `banner.py`: daily image renderer with four calendar-selected illustrated scenes and YouTube upload flow.
-- `.github/workflows/pages.yml`: deploys the editor to GitHub Pages.
-- `.github/workflows/daily-banner.yml`: checks the clock at both UTC offsets used by Central Time and uploads once in the midnight window. Generated PNGs are not committed.
+The editor files are in `site/`. `wrangler.jsonc` configures that directory as the Worker's static assets, so Python source and GitHub workflow files are not published as website files.
 
-The daily banner uses `design.json` in the repository. The browser editor is a separate static page. To carry a browser edit into the daily upload, export its `design.json` and replace the repository file with that exported content in a commit.
+1. In the Cloudflare dashboard, open **Workers & Pages → Create → Connect to Git**.
+2. Connect `peme969/peme969-youtube-banner`, select `main`, and deploy it as a Worker using the repository's `wrangler.jsonc`. No framework build command is needed; the deploy command is `npx wrangler deploy`.
+3. After the first deploy, open the Worker **Settings → Domains & Routes**, add the custom domain `banner.peme969.dev`, and save. Cloudflare manages the DNS record and TLS certificate for this Worker custom domain.
+4. Before attaching the hostname to the Worker, remove `banner.peme969.dev` from the old GitHub Pages custom-domain setting and remove any `banner` DNS record that still points at GitHub Pages. Do not change the apex `peme969.dev` DNS records.
 
-## GitHub Pages and domain
-
-In the repository, open **Settings → Pages** and choose **GitHub Actions** as the build and deployment source. Add this DNS record with your domain provider:
-
-| Type | Name | Target |
-| --- | --- | --- |
-| CNAME | `banner` | `peme969.github.io` |
-
-GitHub Pages will serve the studio at `https://banner.peme969.dev` after DNS and certificate provisioning complete. Keep the `CNAME` file in the repository.
+Cloudflare Workers Builds can deploy the Worker after pushes to `main`. To use a manually managed GitHub Actions deploy instead, configure `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets with the permissions required by Wrangler.
 
 ## YouTube automation setup
 
+The `.github/workflows/daily-banner.yml` job runs at 05:00 and 06:00 UTC and proceeds only in the midnight window in `America/Chicago`, accounting for daylight-saving changes. It renders a seasonal 2560 × 1440 banner and updates YouTube directly; generated images are not committed. GitHub Actions schedules may start late during busy periods.
+
 1. In Google Cloud, create/select a project and enable **YouTube Data API v3**.
-2. Configure OAuth consent and create an OAuth client. The channel banner API needs an OAuth access token for an account that owns/manages the target channel. Keep the OAuth app eligible for ongoing refresh token use; Google's OAuth Testing state commonly limits refresh token lifetime.
-3. Request the `https://www.googleapis.com/auth/youtube` scope. `channelBanners.insert` accepts upload scope, while applying the returned banner URL through `channels.update` needs channel management access.
+2. Configure OAuth consent and create an OAuth client. Authorize the Google account that manages the channel. Keep the OAuth app eligible for ongoing refresh-token use; Google's OAuth Testing state commonly limits token lifetime.
+3. Request `https://www.googleapis.com/auth/youtube` for channel branding update access.
 4. In repository **Settings → Secrets and variables → Actions**, add:
 
    | Name | Kind | Value |
@@ -36,19 +30,17 @@ GitHub Pages will serve the studio at `https://banner.peme969.dev` after DNS and
    | `YOUTUBE_REFRESH_TOKEN` | Secret | Refresh token from the managing Google account |
    | `YOUTUBE_CHANNEL_ID` | Variable | Target channel ID |
 
-Never commit OAuth credentials or paste them into the editor. The API key is used only to read public statistics. The OAuth refresh token authorizes the upload and branding update.
+Never commit OAuth credentials or paste them into the editor.
 
-The workflow cron runs at 05:00 and 06:00 UTC. The script proceeds only during the midnight window in `America/Chicago`, so the correct UTC run is selected after daylight-saving changes. GitHub scheduled jobs can start late during busy periods, and GitHub Actions is not a guaranteed real-time scheduler.
+## Editing
 
-To manually publish immediately, use the workflow's **Run workflow** action and set **Upload now instead of waiting for midnight Central**. Leave it off to keep the midnight guard.
+Open the Worker URL to use the studio. It supports Minimal, Milestones, Dot trail and Orbit progress displays, seasonal previews, typography and milestone controls, PNG export, and `design.json` export. To use an editor configuration in the daily YouTube upload, update the root `design.json` in the repository with the exported values and commit the change.
 
-## Local use
-
-Open `index.html` in a browser to design and export a PNG. To run the repository renderer locally:
+## Local renderer
 
 ```sh
 python -m pip install -r requirements.txt
 python banner.py
 ```
 
-The renderer writes `banner.png` in the working copy. The daily workflow does not commit this generated file.
+The renderer writes `banner.png` locally. The scheduled workflow does not commit generated images.
