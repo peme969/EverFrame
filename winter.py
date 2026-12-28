@@ -1,6 +1,6 @@
 """Draws the winter banner (2560x1440): snow-capped glass bar filled with ice.
 
-banner.py uses this from December to February. To preview any count:
+To preview any count:
 
     python winter.py --subs 312
 """
@@ -31,10 +31,7 @@ MIN_FILL = 2 * CAP
 CENTER_X = 1280
 
 
-def goal_for(subs, current=500):
-    """The current goal, or the next one up once it has been reached."""
-    if subs < current:
-        return current
+def goal_for(subs):
     return next((g for g in GOALS if g > subs), GOALS[-1])
 
 
