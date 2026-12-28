@@ -1,0 +1,44 @@
+name: Daily YouTube banner
+
+on:
+  schedule:
+    # GitHub cron is UTC. Both runs are gated to midnight in America/Chicago,
+    # which moves between UTC-6 and UTC-5 with daylight saving time.
+    - cron: '0 5,6 * * *'
+  workflow_dispatch:
+    inputs:
+      force_upload:
+        description: Upload now instead of waiting for midnight Central
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-youtube-banner
+  cancel-in-progress: false
+
+jobs:
+  update-banner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Render and upload when it is midnight Central
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: |
+          if [[ "${{ inputs.force_upload }}" == "true" ]]; then
+            python banner.py --upload --force
+          else
+            python banner.py --upload
+          fi
