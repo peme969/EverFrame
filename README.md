@@ -1,6 +1,8 @@
-# <img width="48" height="48" alt="8d238603-84a6-4e06-90d4-cac3e861b32f (1)" src="https://github.com/user-attachments/assets/527be99b-c2e8-458d-b52b-6fd77c533148" /> everframe ._.
+# <img width="48" height="48" alt="EverFrame logo" src="assets/brand/everframe-icon.png"> everframe ._.
 
+![EverFrame: a YouTube banner that updates itself every day](assets/brand/everframe-banner.png)
 
+[Website](https://everframe.peme969.dev) | [Privacy policy](https://everframe.peme969.dev/privacy) | [Terms of service](https://everframe.peme969.dev/terms)
 
 Every day just after midnight Central, GitHub Actions reads the subscriber count for
 @peme969, draws a 2560x1440 snow-capped progress bar and sets it as the channel banner.
@@ -34,7 +36,8 @@ Never commit keys or tokens. This repo is public.
 | `winter.py` | Draws the banner. Change the goals in `GOALS`. |
 | `banner.py` | Reads the count, publishes the banner, updates `history.json` |
 | `get_token.py` | One-time sign-in for the refresh token |
-| `assets/`, `fonts/` | Artwork layers, fonts and their licenses |
+| `assets/`, `fonts/` | Artwork layers, logo, fonts and their licenses |
+| `site/`, `wrangler.jsonc` | The website and its Cloudflare Workers settings |
 
 Preview any count without touching the channel:
 
