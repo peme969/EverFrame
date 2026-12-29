@@ -16,7 +16,7 @@
   },
   "vars": { "GITHUB_REPO": "peme969/peme969-youtube-banner" },
   // Secrets, added in the Cloudflare dashboard and never in this file:
-  //   ADMIN_PASSWORD  at least 12 characters
+  //   ADMIN_PASSWORD  at least 10 characters
   //   GITHUB_TOKEN    fine-grained, this repository only, Actions: Read-only
   "ratelimits": [
     { "name": "LOGIN_LIMIT", "namespace_id": "9691", "simple": { "limit": 5, "period": 60 } }

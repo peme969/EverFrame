@@ -42,10 +42,12 @@ export default {
 
 /* ---------- sign-in ---------- */
 
-const ready = (env) => (env.ADMIN_PASSWORD || "").length >= 12;
+const MIN_PASSWORD = 10;
+const ready = (env) => (env.ADMIN_PASSWORD || "").length >= MIN_PASSWORD;
 
 function notice(env, url) {
-  if (!ready(env)) return "Admin sign-in isn’t set up yet. Add an ADMIN_PASSWORD secret of at least 12 characters in Cloudflare.";
+  if (!env.ADMIN_PASSWORD) return "Admin sign-in isn’t set up yet. Add an ADMIN_PASSWORD secret in Cloudflare.";
+  if (!ready(env)) return `The ADMIN_PASSWORD secret is too short. Use at least ${MIN_PASSWORD} characters.`;
   return {
     wrong: "That password isn’t right. Try again.",
     slow: "Too many attempts. Wait a minute, then try again.",

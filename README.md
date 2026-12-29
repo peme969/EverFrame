@@ -37,7 +37,7 @@ banner images, and every run with its log. It can only read. In Cloudflare, open
 
 | Name | Value |
 | --- | --- |
-| `ADMIN_PASSWORD` | A long password used nowhere else, at least 12 characters |
+| `ADMIN_PASSWORD` | A long password used nowhere else, at least 10 characters |
 | `GITHUB_TOKEN` | A [fine-grained token](https://github.com/settings/personal-access-tokens/new) for this repo only, with **Actions: Read-only** |
 
 Changing either one signs everyone out. Each run also publishes `banner-full.png`,
