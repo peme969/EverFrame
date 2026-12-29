@@ -3,7 +3,7 @@
   // Public pages come straight from site/ (/privacy is privacy.html, and so on).
   // /admin and /api go through src/worker.js, which asks for the admin password.
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
-  "name": "everframe",
+  "name": "peme969-youtube-banner",  // must match the Worker in Cloudflare
   "main": "src/worker.js",
   "compatibility_date": "2026-12-28",
   "routes": [{ "pattern": "everframe.peme969.dev", "custom_domain": true }],
