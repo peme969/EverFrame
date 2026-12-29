@@ -87,7 +87,7 @@ function checks(d) {
   else if (rep.live_check === false) add("failed", "Shown on YouTube", `Didn’t match our image on ${dayName(rep.date)}`);
   else add("skipped", "Shown on YouTube", rep.published ? "The check couldn’t finish" : "The update didn’t get that far");
   if (site) add(kindOf(site), "Website", `${kindOf(site) === "passed" ? "Up" : "Problem found"}, checked ${ago(site.started)}`);
-  else add("skipped", "Website", "Waiting for the first hourly check");
+  else add("skipped", "Website", "Waiting for the first check");
   add(d.schedule === "active" ? "passed" : "failed", "Daily schedule", d.schedule === "active" ? "On" : "Turned off in GitHub Actions");
   if (d.tokenExpires) {
     const days = Math.floor((Date.parse(d.tokenExpires.replace(" UTC", "Z").replace(" ", "T")) - Date.now()) / 864e5);
@@ -142,7 +142,7 @@ function uptime(d) {
     h("div", { class: "box up" }, h("p", {}, h("strong", {}, pct ? `${pct}%` : "No checks yet"), pct ? "website uptime, last 30 days" : ""),
       cells(`Last ${recent.length} website checks, ${recent.filter((r) => kindOf(r) === "failed").length} failed`,
         recent.length ? recent.map((r) => h("i", { class: kindOf(r), title: `${when(r.started)}: ${stateName(r)}` })) : Array.from({ length: 48 }, () => h("i"))),
-      h("div", { class: "ends" }, h("span", {}, recent.length ? when(recent[0].started) : "Checks run every hour"), h("span", {}, "Latest check")))));
+      h("div", { class: "ends" }, h("span", {}, recent.length ? when(recent[0].started) : "Checks run every 8 hours"), h("span", {}, "Latest check")))));
 }
 
 async function overviewPage() {

@@ -1,10 +1,10 @@
 name: Website check
 
-# Opens the website from outside Cloudflare every hour. The dashboard works out
+# Opens the website from outside Cloudflare every 8 hours. The dashboard works out
 # uptime from how many of these runs passed.
 on:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '23 */8 * * *'
   workflow_dispatch:
 
 permissions: {}
