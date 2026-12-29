@@ -3,36 +3,51 @@
 
     python banner.py --upload           once per Central day (used by the schedule)
     python banner.py --upload --force   right now
+
+Each run leaves three files in out/ for the workflow to publish: the full banner,
+the banner YouTube is serving afterwards, and a short report for the dashboard.
 """
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import numpy as np
 import requests
+from PIL import Image
 
 import winter
 
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / "banner.png"
+OUT_DIR = ROOT / "out"
+OUT = OUT_DIR / "banner-full.png"
+LIVE = OUT_DIR / "youtube-live.png"
+REPORT = OUT_DIR / "report.json"
 HISTORY = ROOT / "history.json"
 TZ = ZoneInfo(winter.TIMEZONE)
 
 
-def fetch_subscribers(channel_id: str) -> int:
+def debug(message: str) -> None:
+    """Shown only when the run has GitHub's debug logging turned on."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::debug::{message}", flush=True)
+
+
+def fetch_channel(channel_id: str) -> dict:
     key = os.environ["YOUTUBE_API_KEY"]
-    r = requests.get("https://www.googleapis.com/youtube/v3/channels", params={"part": "statistics", "id": channel_id, "key": key}, timeout=30)
+    r = requests.get("https://www.googleapis.com/youtube/v3/channels", params={"part": "snippet,statistics", "id": channel_id, "key": key}, timeout=30)
     r.raise_for_status()
     items = r.json().get("items", [])
     if not items:
         raise RuntimeError("YouTube API returned no channel for YOUTUBE_CHANNEL_ID")
-    return int(items[0]["statistics"]["subscriberCount"])
+    return items[0]
 
 
 def api(method: str, url: str, **kwargs) -> dict:
@@ -54,7 +69,8 @@ def own_branding(headers: dict, channel_id: str) -> dict:
     return match.get("brandingSettings", {})
 
 
-def upload(channel_id: str) -> None:
+def upload(channel_id: str) -> str | None:
+    """Publish out/banner-full.png and return the address YouTube serves it from."""
     token = api("POST", "https://oauth2.googleapis.com/token", data={
         "client_id": os.environ["GOOGLE_CLIENT_ID"],
         "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
@@ -67,12 +83,13 @@ def upload(channel_id: str) -> None:
                    params={"uploadType": "media"}, headers={**headers, "Content-Type": "image/png"},
                    data=OUT.read_bytes())
     # The upload is documented to set the banner by itself. Check that it did.
-    for _ in range(6):
+    for attempt in range(6):
         time.sleep(5)
         now = own_branding(headers, channel_id).get("image", {}).get("bannerExternalUrl")
         if now and now != before:
             print("YouTube channel banner updated.")
-            return
+            return now
+        debug(f"Check {attempt + 1}: YouTube still shows the old banner address")
     # Otherwise attach it explicitly. This request clears any channel setting it
     # leaves out (description, keywords...), so send the current ones back too.
     api("PUT", "https://www.googleapis.com/youtube/v3/channels", params={"part": "brandingSettings"},
@@ -80,7 +97,55 @@ def upload(channel_id: str) -> None:
             "channel": own_branding(headers, channel_id)["channel"],
             "image": {"bannerExternalUrl": uploaded["url"]}}})
     print("YouTube channel banner updated through channel settings.")
+    return own_branding(headers, channel_id).get("image", {}).get("bannerExternalUrl")
 
+
+def check_live(url: str | None, rendered: Image.Image, previous: Image.Image) -> bool | None:
+    """Download the banner YouTube is serving and see which render it looks like.
+
+    True means today's banner, False means the previous one or something else,
+    None means it could not be checked.
+    """
+    if not url:
+        return None
+    r = requests.get(f"{url}=w2560", timeout=60)
+    if not r.ok:
+        r = requests.get(url, timeout=60)
+    r.raise_for_status()
+    live = Image.open(io.BytesIO(r.content)).convert("RGB")
+    live.save(LIVE, "PNG", optimize=True)
+    debug(f"YouTube served a {live.width}x{live.height} banner")
+    if abs(live.width / live.height - 16 / 9) > 0.03:
+        return None
+
+    def text_area(image: Image.Image) -> np.ndarray:
+        area = image.convert("L").resize((2560, 1440)).crop((900, 500, 1660, 900))
+        return np.asarray(area, dtype=np.float32)
+
+    shown, today, before = text_area(live), text_area(rendered), text_area(previous)
+    # Compare only where the two banners differ (the digits and the date), so
+    # YouTube's compression of the rest doesn't hide a one-digit change.
+    changed = np.abs(today - before) > 40
+    if not changed.any():
+        changed[:] = True
+    to_today = float(np.abs(shown - today)[changed].mean())
+    to_previous = float(np.abs(shown - before)[changed].mean())
+    debug(f"Difference from today's render {to_today:.1f}, from the previous one {to_previous:.1f}")
+    return to_today < 50 and to_today <= to_previous
+
+
+def write_report(**fields) -> None:
+    """Facts for the dashboard. The file is public, so never put error text in it:
+    GitHub hides secrets in logs, but not in published files."""
+    OUT_DIR.mkdir(exist_ok=True)
+    REPORT.write_text(json.dumps(fields, indent=2) + "\n")
+
+
+def write_summary(text: str) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
 
 def load_history() -> list[dict]:
     return json.loads(HISTORY.read_text()) if HISTORY.exists() else []
@@ -105,15 +170,52 @@ def main() -> int:
     if not args.force and (now.hour >= 12 or done):
         print(f"Skip: it is {now:%H:%M} in Central time, or today's banner is already up.")
         return 0
-    channel_id = os.environ.get("YOUTUBE_CHANNEL_ID", "").strip()
-    if not channel_id:
-        raise RuntimeError("Set the YOUTUBE_CHANNEL_ID repository variable")
-    subscribers = fetch_subscribers(channel_id)
-    goal = winter.goal_for(subscribers)
-    winter.render(subscribers, goal, now).save(OUT, "PNG", optimize=True)
-    print(f"Rendered banner: {subscribers:,} / {goal:,}")
-    upload(channel_id)
+    report = {"date": now.date().isoformat(), "started_at": now.isoformat(timespec="seconds"),
+              "published": False, "live_check": None}
+    stage = "reading the subscriber count"
+    try:
+        channel_id = os.environ.get("YOUTUBE_CHANNEL_ID", "").strip()
+        if not channel_id:
+            raise RuntimeError("Set the YOUTUBE_CHANNEL_ID repository variable")
+        channel = fetch_channel(channel_id)
+        subscribers = int(channel["statistics"]["subscriberCount"])
+        goal = winter.goal_for(subscribers)
+        snippet = channel.get("snippet", {})
+        report.update(subscribers=subscribers, goal=goal, handle=winter.HANDLE,
+                      channel_title=snippet.get("title"),
+                      avatar=snippet.get("thumbnails", {}).get("medium", {}).get("url"))
+
+        stage = "drawing the banner"
+        OUT_DIR.mkdir(exist_ok=True)
+        rendered = winter.render(subscribers, goal, now)
+        rendered.save(OUT, "PNG", optimize=True)
+        print(f"Rendered banner: {subscribers:,} / {goal:,}")
+
+        stage = "publishing to YouTube"
+        url = upload(channel_id)
+        report["published"] = True
+    except Exception:
+        write_report(**report, failed_while=stage)
+        write_summary(f"### Banner update failed\n\nIt stopped while {stage}. The log has the details.")
+        raise
+
+    # The banner is up. A problem while checking it must not fail the run.
+    try:
+        last = next((e for e in load_history() if e["date"] != report["date"]), None)
+        previous = (winter.render(last["subscribers"], last["goal"], datetime.fromisoformat(last["date"]))
+                    if last else winter.render(max(subscribers - 1, 0), goal, now - timedelta(days=1)))
+        report["live_check"] = check_live(url, rendered, previous)
+    except Exception as exc:
+        print(f"::warning::Could not check the live banner ({type(exc).__name__}).")
+    if report["live_check"]:
+        print("Checked: YouTube is serving today's banner.")
+    elif report["live_check"] is False:
+        print("::warning::YouTube accepted the banner but is not serving it yet.")
     record_history(now, subscribers, goal)
+    write_report(**report)
+    seen = {True: "Yes", False: "Not yet", None: "Could not check"}[report["live_check"]]
+    write_summary(f"### Banner updated\n\n| Subscribers | Goal | Live on YouTube |\n| --- | --- | --- |\n"
+                  f"| {subscribers:,} | {goal:,} | {seen} |\n\nThe full 2560x1440 image is `banner-full.png` under Artifacts.")
     return 0
 
 

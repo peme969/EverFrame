@@ -29,6 +29,20 @@ Every day just after midnight Central, GitHub Actions reads the subscriber count
 
 Never commit keys or tokens. This repo is public.
 
+## Admin dashboard
+
+<https://everframe.peme969.dev/admin> shows whether today's banner is live, uptime, the full
+banner images, and every run with its log. It can only read. In Cloudflare, open the
+**everframe** Worker, then **Settings > Variables and Secrets**, and add two **Secrets**:
+
+| Name | Value |
+| --- | --- |
+| `ADMIN_PASSWORD` | A long password used nowhere else, at least 12 characters |
+| `GITHUB_TOKEN` | A [fine-grained token](https://github.com/settings/personal-access-tokens/new) for this repo only, with **Actions: Read-only** |
+
+Changing either one signs everyone out. Each run also publishes `banner-full.png`,
+`youtube-live.png` and `report.json` as artifacts for 30 days.
+
 ## Files
 
 | File | What it does |
@@ -38,6 +52,7 @@ Never commit keys or tokens. This repo is public.
 | `get_token.py` | One-time sign-in for the refresh token |
 | `assets/`, `fonts/` | Artwork layers, logo, fonts and their licenses |
 | `site/`, `wrangler.jsonc` | The website and its Cloudflare Workers settings |
+| `src/` | Sign-in and data for the admin dashboard |
 
 Preview any count without touching the channel:
 
