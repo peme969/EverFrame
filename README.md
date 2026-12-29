@@ -33,7 +33,7 @@ Never commit keys or tokens. This repo is public.
 
 <https://everframe.peme969.dev/admin> shows whether today's banner is live, uptime, the full
 banner images, and every run with its log. It can only read. In Cloudflare, open the
-**peme969-youtube-banner** Worker, then **Settings > Variables and Secrets**, and add two **Secrets**:
+**everframe** Worker, then **Settings > Variables and Secrets**, and add two **Secrets**:
 
 | Name | Value |
 | --- | --- |
