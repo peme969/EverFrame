@@ -1,0 +1,33 @@
+name: Website check
+
+# Opens the website from outside Cloudflare every hour. The dashboard works out
+# uptime from how many of these runs passed.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: website-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open the public pages
+        run: |
+          failed=0
+          for path in / /privacy /terms; do
+            url="https://everframe.peme969.dev$path"
+            if curl -fsS --retry 3 --retry-all-errors --retry-delay 10 --max-time 20 -o page.html "$url" && grep -q EverFrame page.html; then
+              echo "OK      $url"
+            else
+              echo "::error::$url did not load correctly"
+              failed=1
+            fi
+          done
+          exit $failed

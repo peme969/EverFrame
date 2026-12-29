@@ -43,13 +43,14 @@
 <li><strong>Your channel’s branding settings</strong>, such as its title, description, keywords and current banner address.</li>
 <li><strong>Your channel banner</strong>, which it replaces with a new image.</li>
 </ul>
-<p>EverFrame also reads your channel’s public <strong>subscriber count</strong>. Google gives it <strong>sign-in tokens</strong> that let it do this work without your password. EverFrame never sees your Google password.</p>
+<p>EverFrame also reads your channel’s public <strong>subscriber count, name and profile picture</strong>. Google gives it <strong>sign-in tokens</strong> that let it do this work without your password. EverFrame never sees your Google password.</p>
 <p>The permission is broader than what EverFrame does. EverFrame does not read or change your videos, comments, playlists, subscriptions or watch history, and it does not request your name, email address or contacts.</p>
 
 <h2 id="use">How the data is used</h2>
 <ul>
 <li>The subscriber count is drawn on the banner with the next goal, the percentage and the date.</li>
 <li>Branding settings are read to confirm that the new banner is live. If YouTube has not applied it, EverFrame sets the banner and sends your other settings back unchanged, so they are not lost.</li>
+<li>After an update, EverFrame downloads the banner YouTube is showing and compares it with the one it drew. The result, your channel’s name and profile picture appear on a private dashboard that only I can sign in to.</li>
 <li>Sign-in tokens are used only to upload the banner and check it.</li>
 </ul>
 <p>Your data is not used for advertising, profiling or training AI models, and it is not combined with data from elsewhere.</p>
@@ -59,9 +60,10 @@
 <li><strong>Long-lived sign-in token:</strong> kept as an encrypted secret in GitHub Actions until you disconnect. Short-lived tokens are used during a run and not saved.</li>
 <li><strong>Channel ID:</strong> kept in the project’s GitHub settings until you disconnect.</li>
 <li><strong>Daily history:</strong> the date, subscriber count and goal are saved in a file in the project’s <a href="https://github.com/peme969/peme969-youtube-banner/blob/main/history.json">public GitHub repository</a> while the channel is connected. Anyone can see this file.</li>
-<li><strong>Run logs:</strong> GitHub keeps a log of each daily run for a limited time. It shows the subscriber count and whether the update worked. If something fails, it can also show YouTube’s error message.</li>
+<li><strong>Run files:</strong> each run publishes the full banner, a copy of the banner YouTube is showing, and a short report. The report holds the date, subscriber count, goal, channel name, handle, profile picture address and the result of the update. GitHub keeps these files for 30 days, and anyone signed in to GitHub can download them.</li>
+<li><strong>Run logs:</strong> GitHub keeps a log of each daily run for a limited time. It shows the subscriber count, your channel ID and whether the update worked. If something fails, it can also show YouTube’s error message.</li>
 </ul>
-<p>Branding settings and the finished image are used during the run and not kept by EverFrame. The finished banner is public on YouTube.</p>
+<p>Other branding settings are used during the run and not kept. The finished banner is public on YouTube.</p>
 
 <h2 id="sharing">Who the data is shared with</h2>
 <p>I do not sell or rent your data. It goes only to the services EverFrame needs to work:</p>
@@ -69,21 +71,21 @@
 <li><strong>Google and YouTube</strong>, to read the count and update the banner.</li>
 <li><strong>GitHub</strong>, which runs the daily job and stores the items listed above.</li>
 </ul>
-<p>The subscriber count is also visible to the public on the banner and in the history file. I may share data if the law requires it.</p>
+<p>The subscriber count is also visible to the public on the banner, in the history file and in the run files. I may share data if the law requires it.</p>
 
 <h2 id="limited-use">Google’s Limited Use rules</h2>
 <p>EverFrame’s use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
 
 <h2 id="revoke">Removing access and deleting data</h2>
 <p>You can remove EverFrame’s access at any time on Google’s <a href="https://security.google.com/settings/security/permissions">account permissions page</a>. EverFrame can then no longer change your channel.</p>
-<p>To have stored data deleted, email <!--email_off--><a href="mailto:me@peme969.dev">me@peme969.dev</a><!--/email_off-->. I will delete your sign-in token, channel ID and saved history, including past copies in the repository, within 7 days of your request. If you only remove access through Google, I will delete the stored data within 30 days.</p>
+<p>To have stored data deleted, email <!--email_off--><a href="mailto:me@peme969.dev">me@peme969.dev</a><!--/email_off-->. I will delete your sign-in token, channel ID, run files, logs and saved history, including past copies in the repository, within 7 days of your request. If you only remove access through Google, I will delete the stored data within 30 days.</p>
 <p>The last banner stays on your channel until you change it in YouTube Studio.</p>
 
 <h2 id="security">Security</h2>
 <p>EverFrame connects to Google over encrypted connections, and tokens are kept out of the public code. No system is perfectly secure. If I learn that a token has been exposed, I will revoke it and tell the channel’s owner.</p>
 
 <h2 id="website">This website</h2>
-<p>This website has no accounts, forms, ads or analytics, and EverFrame does not set cookies or store anything in your browser. The site is hosted by Cloudflare, which processes technical details such as your IP address and browser type to deliver and protect it. Cloudflare may set a cookie for security. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>.</p>
+<p>The public pages have no accounts, forms, ads or analytics, and EverFrame does not set cookies or store anything in your browser there. A separate admin page is only for me. Signing in to it sets one cookie, which lasts up to 7 days and is used only to stay signed in. The site is hosted by Cloudflare, which processes technical details such as your IP address and browser type to deliver and protect it. Cloudflare may set a cookie for security. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>.</p>
 <p>If you email me, I use your address and message only to reply and to handle your request.</p>
 
 <h2 id="copies">Copies of the code</h2>

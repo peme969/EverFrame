@@ -44,6 +44,31 @@ jobs:
           else
             python banner.py --upload
           fi
+      # One file per artifact with archive off, so each opens straight in the browser.
+      - name: Publish the full banner
+        if: ${{ !cancelled() && hashFiles('out/banner-full.png') != '' }}
+        continue-on-error: true  # the banner is already up, so keep going
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/banner-full.png
+          archive: false
+          retention-days: 30
+      - name: Publish the banner YouTube is serving
+        if: ${{ !cancelled() && hashFiles('out/youtube-live.png') != '' }}
+        continue-on-error: true  # the banner is already up, so keep going
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/youtube-live.png
+          archive: false
+          retention-days: 30
+      - name: Publish the report for the dashboard
+        if: ${{ !cancelled() && hashFiles('out/report.json') != '' }}
+        continue-on-error: true  # the banner is already up, so keep going
+        uses: actions/upload-artifact@v7
+        with:
+          path: out/report.json
+          archive: false
+          retention-days: 30
       - name: Save successful daily update history
         run: |
           git config user.name "github-actions[bot]"

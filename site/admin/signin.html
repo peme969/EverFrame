@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin sign-in | EverFrame</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body class="signin">
+<main>
+  <img src="/img/icon.png" width="96" height="96" alt="">
+  <h1>EverFrame admin</h1>
+  <p class="muted">Check the daily banner, website and run history.</p>
+  <!--notice-->
+  <form method="post" action="/admin/login">
+    <input type="text" name="username" value="admin" autocomplete="username" hidden>
+    <label for="password">Admin password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+    <button class="button main">Sign in</button>
+  </form>
+  <p class="foot"><a href="/">Back to EverFrame</a> <a href="/privacy">Privacy</a></p>
+</main>
+</body>
+</html>
