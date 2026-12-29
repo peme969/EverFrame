@@ -1,6 +1,6 @@
-# everframe ._.
+# <img width="48" height="48" alt="8d238603-84a6-4e06-90d4-cac3e861b32f (1)" src="https://github.com/user-attachments/assets/527be99b-c2e8-458d-b52b-6fd77c533148" /> everframe ._.
 
-<img width="1254" height="1254" alt="8d238603-84a6-4e06-90d4-cac3e861b32f (1)" src="https://github.com/user-attachments/assets/527be99b-c2e8-458d-b52b-6fd77c533148" />
+
 
 Every day just after midnight Central, GitHub Actions reads the subscriber count for
 @peme969, draws a 2560x1440 snow-capped progress bar and sets it as the channel banner.
