@@ -1,0 +1,13 @@
+{
+  // Hosts the pages in site/ at https://everframe.peme969.dev (Cloudflare Workers).
+  // /privacy and /terms are served from privacy.html and terms.html.
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "everframe",
+  "compatibility_date": "2026-12-28",
+  "routes": [{ "pattern": "everframe.peme969.dev", "custom_domain": true }],
+  "assets": {
+    "directory": "./site",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
