@@ -1,6 +1,6 @@
 # <img width="48" height="48" alt="EverFrame logo" src="assets/brand/everframe-icon.png"> everframe ._.
 
-![EverFrame: a YouTube banner that updates itself every day](assets/brand/everframe-banner.png)
+![EverFrame: a YouTube banner that updates itself every day](assets/brand/everframe-share-4k.png)
 
 [Website](https://everframe.peme969.dev) | [Privacy policy](https://everframe.peme969.dev/privacy) | [Terms of service](https://everframe.peme969.dev/terms)
 
