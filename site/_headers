@@ -1,12 +1,15 @@
 # Headers for the public pages. src/worker.js sets its own for the admin pages.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 /fonts/*
   Cache-Control: public, max-age=604800
+
+/img/*
+  Cache-Control: public, max-age=86400
 
 /banner/*
   Cache-Control: public, max-age=86400

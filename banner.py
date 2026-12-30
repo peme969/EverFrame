@@ -25,7 +25,7 @@ from PIL import Image
 from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
 
-import winter
+import draw
 
 ROOT = Path(__file__).resolve().parent
 OUT_DIR = ROOT / "out"
@@ -33,7 +33,7 @@ OUT = OUT_DIR / "banner-full.png"
 LIVE = OUT_DIR / "youtube-live.png"
 REPORT = OUT_DIR / "report.json"
 HISTORY = ROOT / "history.json"
-TZ = ZoneInfo(winter.TIMEZONE)
+TZ = ZoneInfo(draw.TIMEZONE)
 CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
 
 
@@ -180,7 +180,7 @@ def entry_before(day: str) -> dict | None:
 
 
 def last_change(subscribers: int, day: str) -> dict:
-    """How the count moved since the newest entry before this day, for winter.render."""
+    """How the count moved since the newest entry before this day, for draw.render."""
     last = entry_before(day)
     if not last:
         return {}
@@ -219,16 +219,16 @@ def main() -> int:
         channel = own_channel(session, "snippet,statistics,brandingSettings")
         subscribers = int(channel["statistics"]["subscriberCount"])
         last = entry_before(today)
-        goal = winter.goal_for(subscribers, last and last["subscribers"])
+        goal = draw.goal_for(subscribers, last and last["subscribers"])
         snippet = channel.get("snippet", {})
-        report.update(subscribers=subscribers, goal=goal, goal_reached=subscribers >= goal, handle=winter.HANDLE,
+        report.update(subscribers=subscribers, goal=goal, goal_reached=subscribers >= goal, handle=draw.HANDLE,
                       channel_title=snippet.get("title"),
                       avatar=snippet.get("thumbnails", {}).get("medium", {}).get("url"))
 
         stage = "drawing the banner"
         OUT_DIR.mkdir(exist_ok=True)
         moved = last_change(subscribers, today)
-        rendered = winter.render(subscribers, goal, now, **moved)
+        rendered = draw.render(subscribers, goal, now, **moved)
         rendered.save(OUT, "PNG", optimize=True)
         change = f"{moved['change']:+,} since {moved['since']}" if moved else "no earlier count"
         print(f"Rendered banner: {subscribers:,} / {goal:,} ({change})")
@@ -245,9 +245,9 @@ def main() -> int:
 
     # The banner is up. A problem while checking it must not fail the run.
     try:
-        previous = (winter.render(last["subscribers"], last["goal"], datetime.fromisoformat(last["date"]),
+        previous = (draw.render(last["subscribers"], last["goal"], datetime.fromisoformat(last["date"]),
                                   **last_change(last["subscribers"], last["date"]))
-                    if last else winter.render(max(subscribers - 1, 0), goal, now - timedelta(days=1)))
+                    if last else draw.render(max(subscribers - 1, 0), goal, now - timedelta(days=1)))
         report["live_check"] = check_live(url, rendered, previous)
     except Exception as exc:
         print(f"::warning::Could not check the live banner ({type(exc).__name__}).")

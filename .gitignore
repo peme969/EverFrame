@@ -5,3 +5,7 @@ out/
 .wrangler/
 .pytest_cache/
 node_modules/
+tools/season-art/tex*/
+tools/season-art/pass*/
+tools/season-art/out/
+tools/season-art/*.png

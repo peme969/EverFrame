@@ -4,37 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EverFrame: a YouTube banner that updates itself</title>
-<meta name="description" content="EverFrame redraws a YouTube channel banner every day with the current subscriber count and progress to the next goal.">
+<meta name="description" content="EverFrame redraws a YouTube channel banner every day with the current subscriber count, progress to the next goal and artwork for the season.">
 <link rel="canonical" href="https://everframe.peme969.dev/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#060d18">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="icon" href="/img/icon.png" type="image/png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:type" content="website">
 <meta property="og:site_name" content="EverFrame">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="EverFrame: a YouTube banner that updates itself">
-<meta property="og:description" content="EverFrame redraws a YouTube channel banner every day with the current subscriber count and progress to the next goal.">
+<meta property="og:description" content="EverFrame redraws a YouTube channel banner every day with the current subscriber count, progress to the next goal and artwork for the season.">
 <meta property="og:url" content="https://everframe.peme969.dev/">
-<meta property="og:image" content="https://everframe.peme969.dev/img/social.jpg">
+<meta property="og:image" content="https://everframe.peme969.dev/img/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The EverFrame logo above one long progress bar that runs through all four seasons: ice, cherry blossom, sunflowers with honeycomb, and pumpkins with autumn leaves.">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "EverFrame", "url": "https://everframe.peme969.dev/", "description": "EverFrame redraws a YouTube channel banner every day with the current subscriber count and progress to the next goal."}</script>
-<link rel="preload" href="/banner/scene.webp" as="image" type="image/webp">
+<meta name="twitter:title" content="EverFrame: a YouTube banner that updates itself">
+<meta name="twitter:description" content="EverFrame redraws a YouTube channel banner every day with the current subscriber count, progress to the next goal and artwork for the season.">
+<meta name="twitter:image" content="https://everframe.peme969.dev/img/share.jpg">
+<meta name="twitter:image:alt" content="The EverFrame logo above one long progress bar that runs through all four seasons: ice, cherry blossom, sunflowers with honeycomb, and pumpkins with autumn leaves.">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "EverFrame", "url": "https://everframe.peme969.dev/", "description": "EverFrame redraws a YouTube channel banner every day with the current subscriber count, progress to the next goal and artwork for the season.", "inLanguage": "en", "image": "https://everframe.peme969.dev/img/share.jpg", "publisher": {"@type": "Person", "name": "peme969", "url": "https://peme969.dev/", "sameAs": ["https://github.com/peme969", "https://www.youtube.com/@peme969"]}}</script>
+<link rel="preload" href="/fonts/oxanium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/albert-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
+<link rel="modulepreload" href="/pour.js">
+<link rel="modulepreload" href="/settings.js">
 <script type="module" src="/home.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="sky home-sky">
+<header class="sky home-sky" data-season="winter">
   <div class="wrap bar">
-    <a class="brand" href="/"><img src="/img/icon.png" width="44" height="44" alt="">EverFrame</a>
+    <a class="brand" href="/"><img src="/img/icon-88.webp" width="44" height="44" alt="">EverFrame</a>
     <nav aria-label="Main"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/peme969/EverFrame">Source code</a></nav>
   </div>
   <div class="hero">
     <div class="wrap pitch">
       <h1>EverFrame keeps a YouTube banner up to date</h1>
-      <p>Once a day it reads the subscriber count, draws a new banner and puts it on the channel.</p>
+      <p>Once a day it reads the subscriber count and puts a fresh banner for the season on the channel.</p>
     </div>
     <div class="stage" data-device="computer">
       <div class="world">
-        <img src="/banner/scene.webp" width="2560" height="1440" alt="">
         <canvas width="2560" height="1440" role="img" aria-label="Preview of the EverFrame banner"></canvas>
         <noscript><img src="/img/sample-banner.webp" width="2560" height="1440" alt="Sample EverFrame banner: a snow-capped glass bar partly filled with ice, reading 312 of 500 subscribers, 62.4 percent."></noscript>
         <div class="frame"></div>
@@ -42,15 +58,22 @@
       </div>
     </div>
     <form class="wrap controls" hidden>
-      <fieldset class="devices">
-        <legend>See what each screen shows</legend>
+      <fieldset class="pick">
+        <legend>Season</legend>
+        <label><input type="radio" name="season" value="winter"><span>Winter</span></label>
+        <label><input type="radio" name="season" value="spring"><span>Spring</span></label>
+        <label><input type="radio" name="season" value="summer"><span>Summer</span></label>
+        <label><input type="radio" name="season" value="autumn"><span>Autumn</span></label>
+      </fieldset>
+      <fieldset class="pick">
+        <legend>Screen</legend>
         <label><input type="radio" name="device" value="tv"><span>TV</span></label>
         <label><input type="radio" name="device" value="computer"><span>Computer</span></label>
         <label><input type="radio" name="device" value="tablet"><span>Tablet</span></label>
         <label><input type="radio" name="device" value="phone"><span>Phone</span></label>
       </fieldset>
       <div class="try">
-        <label for="count">Drag the ice, or type a count</label>
+        <label for="count">Drag the bar, or type a count</label>
         <div><input id="count" type="number" inputmode="numeric" min="0" max="100000000" step="1"><button type="button" class="reset">Show today’s</button></div>
       </div>
       <p class="say" role="status"></p>
@@ -72,7 +95,8 @@
   <section aria-labelledby="reading">
     <h2 id="reading">Reading the banner</h2>
     <dl class="facts">
-      <dt>Ice</dt><dd>Fills the glass bar toward the next goal: 500, 1,000, 2,500 and so on.</dd>
+      <dt>Season</dt><dd>Snow and ice in winter, cherry blossom in spring, sunflowers and honeycomb in summer, and a harvest moon in autumn. Seasons change on the first of December, March, June and September.</dd>
+      <dt>Bar</dt><dd>Fills toward the next goal: 500, 1,000, 2,500 and so on.</dd>
       <dt>Green or red number</dt><dd>Subscribers gained or lost since the update before.</dd>
       <dt>Goal day</dt><dd>When a goal is reached, the bar stays full for that day. The next goal starts with the following update.</dd>
       <dt>Placement</dt><dd>YouTube crops the same image differently on every screen, so all of the text sits in the part that phones show too.</dd>
@@ -83,7 +107,7 @@
     <h2 id="how">What happens each day</h2>
     <ol class="steps">
       <li><h3>Read the count</h3><p>After midnight Central time, EverFrame asks YouTube for the channel’s subscriber count.</p></li>
-      <li><h3>Draw the banner</h3><p>It pours the ice and adds the count, the change, the percentage and the date.</p></li>
+      <li><h3>Draw the banner</h3><p>It fills the season’s bar and adds the count, the change, the percentage and the date.</p></li>
       <li><h3>Update the channel</h3><p>It uploads the image, then downloads what YouTube is showing to check that it’s the new one. If something goes wrong, it tries again later in the day.</p></li>
     </ol>
   </section>
