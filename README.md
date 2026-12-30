@@ -34,6 +34,9 @@ works updates the banner and the rest stop right away.
 
 7. Run **Actions > Daily YouTube banner** with "Upload now" ticked.
 
+The website is hosted on Cloudflare Workers, which deploys it when a change reaches `main`. Pull
+requests only run the tests.
+
 Never commit keys or tokens. This repo is public.
 
 ## Admin dashboard
