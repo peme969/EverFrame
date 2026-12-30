@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 import banner
-import winter
+import draw
 
 
 class Reply:
@@ -138,8 +138,8 @@ def test_wrong_channel_is_refused(run, monkeypatch):
 
 def test_live_check_spots_yesterdays_banner(monkeypatch, tmp_path):
     monkeypatch.setattr(banner, "LIVE", tmp_path / "live.png")
-    today = winter.render(144, 500, datetime(2026, 12, 30), 1, date(2026, 12, 29))
-    before = winter.render(143, 500, datetime(2026, 12, 29))
+    today = draw.render(144, 500, datetime(2026, 12, 30), 1, date(2026, 12, 29))
+    before = draw.render(143, 500, datetime(2026, 12, 29))
     for served, expected in ((today, True), (before, False)):
         data = io.BytesIO()
         served.save(data, "JPEG", quality=80)
@@ -152,13 +152,27 @@ def test_live_check_spots_yesterdays_banner(monkeypatch, tmp_path):
     (0, None, 500), (499, None, 500), (500, None, 1000), (500, 499, 500), (501, 500, 1000),
     (2600, 400, 2500), (450, 510, 500), (200_000_000, None, 100_000_000)])
 def test_goals(subs, before, goal):
-    assert winter.goal_for(subs, before) == goal
+    assert draw.goal_for(subs, before) == goal
 
 
+@pytest.mark.parametrize("day, season", [
+    ("2027-01-01", "winter"), ("2027-02-28", "winter"), ("2027-03-01", "spring"), ("2027-05-31", "spring"),
+    ("2027-06-01", "summer"), ("2027-09-01", "autumn"), ("2027-11-30", "autumn"), ("2027-12-01", "winter")])
+def test_season_by_date(day, season):
+    assert draw.season_for(date.fromisoformat(day)) == season
+
+
+def test_one_season_can_stay_all_year(monkeypatch):
+    monkeypatch.setattr(draw, "SEASONS", {"summer": "06-01"})
+    assert {draw.season_for(date(2027, m, 1)) for m in range(1, 13)} == {"summer"}
+
+
+@pytest.mark.parametrize("season", draw.LOOKS)
 @pytest.mark.parametrize("subs, change", [(0, 0), (144, 1), (312, -50), (999_000, 12_345), (99_900_000, -1_000_000)])
-def test_text_stays_where_every_device_shows_it(subs, change):
+def test_text_stays_where_every_device_shows_it(season, subs, change):
     """Compare with the bare scene: only the 1544x423 area in the middle may differ."""
     import numpy as np
-    drawn = np.asarray(winter.render(subs, None, datetime(2026, 9, 30), change, date(2026, 9, 29))).astype(int)
-    rows, columns = np.where(np.abs(drawn - np.asarray(Image.open(winter.ASSETS / "scene.png")).astype(int)).max(2) > 0)
+    scene = np.asarray(Image.open(next((draw.ASSETS / season).glob("scene.*"))).convert("RGB")).astype(int)
+    drawn = np.asarray(draw.render(subs, None, datetime(2026, 9, 30), change, date(2026, 9, 29), season)).astype(int)
+    rows, columns = np.where(np.abs(drawn - scene).max(2) > 0)
     assert columns.min() >= 508 and columns.max() < 2052 and rows.min() >= 508 and rows.max() < 931

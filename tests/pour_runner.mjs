@@ -1,14 +1,16 @@
-// Used by test_pour.py: node pour_runner.mjs <folder> <fraction> [...]
+// Used by test_pour.py: node pour_runner.mjs <folder> <season> <fraction> [...]
 import { readFileSync, writeFileSync } from "node:fs";
-import { pour, readGlow } from "../site/pour.js";
+import { pour, readGlow, reveal } from "../site/pour.js";
 
-const [dir, ...fractions] = process.argv.slice(2);
+const [dir, season, ...fractions] = process.argv.slice(2);
 const read = (p) => new Uint8ClampedArray(readFileSync(p));
-const bin = readFileSync(new URL("../site/banner/glow.bin", import.meta.url));
+const bin = readFileSync(new URL("../site/banner/winter/glow.bin", import.meta.url));
 const glow = readGlow(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
-const empty = read(`${dir}/empty.raw`), ice = read(`${dir}/ice.raw`);
+const looks = JSON.parse(readFileSync(new URL("../assets/looks.json", import.meta.url)));
+const empty = read(`${dir}/empty.raw`);
 for (const f of fractions) {
   const out = new Uint8ClampedArray(empty.length);
-  pour(empty, out, Number(f), ice, glow);
+  if (season === "winter") pour(empty, out, Number(f), read(`${dir}/ice.raw`), glow);
+  else reveal(empty, read(`${dir}/full.raw`), read(`${dir}/seen.raw`), out, Number(f), looks[season]);
   writeFileSync(`${dir}/${f}.raw`, out);
 }

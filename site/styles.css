@@ -13,14 +13,19 @@ a:hover{text-decoration-thickness:2px}
 .skip{position:absolute;left:-99rem}
 .skip:focus{left:1rem;top:1rem;z-index:9;background:#fff;padding:.5rem 1rem}
 
-/* night sky */
+/* sky */
 .sky{background:var(--night);color:#eaf2fb;position:relative}
+/* Each season's page color, which the scene fades into, and the color of the bar's handle. */
+.home-sky{--shade:6 13 24;--grip-color:3 105 168;background:rgb(var(--shade));transition:background .4s}
+.home-sky[data-season=spring]{--shade:24 12 34;--grip-color:190 24 93}
+.home-sky[data-season=summer]{--shade:34 17 24;--grip-color:180 83 9}
+.home-sky[data-season=autumn]{--shade:12 13 34;--grip-color:154 52 18}
 .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 2rem;padding-block:1rem;position:relative;z-index:4}
 .brand{display:flex;align-items:center;gap:.7rem;font:700 1.3rem/1 Oxanium,sans-serif;color:#fff;text-decoration:none}
 .brand img{width:44px;height:44px}
 .bar nav{display:flex;gap:1.5rem}
 .bar nav a{color:#dbe8f5;padding-block:.4rem}
-.drift{position:relative;z-index:1;display:block;width:100%;height:clamp(2rem,6vw,5rem);margin-bottom:-1px;fill:var(--snow)}
+.drift{position:relative;z-index:1;display:block;width:100%;height:clamp(2rem,6vw,5rem);margin-bottom:-2px;fill:var(--snow)}
 
 /* The banner itself. --w is its width on screen, so 2560 banner pixels = --w.
    On wide screens the title sits in its sky and the controls below its bar. */
@@ -33,33 +38,33 @@ a:hover{text-decoration-thickness:2px}
 .stage{width:var(--w);aspect-ratio:16/9;margin-inline:auto;position:relative;overflow:hidden}
 .world{position:absolute;inset:0;transition:transform .5s cubic-bezier(.3,.8,.3,1)}
 .world img,.world canvas{position:absolute;inset:0;width:100%;height:100%;display:block;--fade:linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-image:var(--fade)}
-.frame{position:absolute;border-radius:3px;outline:2px solid var(--glow);box-shadow:0 0 0 200rem rgb(6 13 24/.62);pointer-events:none;
+.frame{position:absolute;border-radius:3px;outline:2px solid var(--glow);box-shadow:0 0 0 200rem rgb(var(--shade)/.62);pointer-events:none;
  left:calc(var(--x)/25.6*1%);width:calc((100% - 2*var(--x)/25.6*1%));top:35.28%;height:29.38%;--x:4;transition:.5s cubic-bezier(.3,.8,.3,1);transition-property:left,width,top,height}
 [data-device=tv] .frame{top:.4%;height:99.2%;--x:8}
 [data-device=tablet] .frame{--x:352}
 [data-device=phone] .frame{--x:507}
 
-/* A range input laid over the glass bar. Its handle is the edge of the ice. */
+/* A range input laid over the glass bar. Its handle is the edge of the filling. */
 .ice{--grip:1.1rem;-webkit-appearance:none;appearance:none;background:none;margin:0;position:absolute;cursor:ew-resize;touch-action:pan-y;
  left:calc(26.72% - var(--grip)/2);width:calc(46.41% + var(--grip));top:47.4%;height:7.8%}
 .ice::-webkit-slider-runnable-track{height:100%;background:none}
 .ice::-moz-range-track{height:100%;background:none}
-.ice::-webkit-slider-thumb{-webkit-appearance:none;width:var(--grip);height:100%;border:0;border-radius:99px;background:linear-gradient(#fff,#fff) 50%/3px 46% no-repeat,rgb(3 105 168/.9);box-shadow:0 0 0 2px #fff,0 2px 14px rgb(0 0 0/.7)}
-.ice::-moz-range-thumb{width:var(--grip);height:100%;border:0;border-radius:99px;background:linear-gradient(#fff,#fff) 50%/3px 46% no-repeat,rgb(3 105 168/.9);box-shadow:0 0 0 2px #fff,0 2px 14px rgb(0 0 0/.7)}
+.ice::-webkit-slider-thumb{-webkit-appearance:none;width:var(--grip);height:100%;border:0;border-radius:99px;background:linear-gradient(#fff,#fff) 50%/3px 46% no-repeat,rgb(var(--grip-color)/.92);box-shadow:0 0 0 2px #fff,0 2px 14px rgb(0 0 0/.7)}
+.ice::-moz-range-thumb{width:var(--grip);height:100%;border:0;border-radius:99px;background:linear-gradient(#fff,#fff) 50%/3px 46% no-repeat,rgb(var(--grip-color)/.92);box-shadow:0 0 0 2px #fff,0 2px 14px rgb(0 0 0/.7)}
 .ice:focus-visible{outline-offset:6px}
 
-.controls{display:flex;flex-wrap:wrap;gap:1.1rem 2.5rem;align-items:end;padding-block:1.4rem 1rem}
+.controls{display:flex;flex-wrap:wrap;gap:1.1rem 1.8rem;align-items:end;padding-block:1.4rem 1rem}
 .controls[hidden],.ice[hidden]{display:none}
-.devices{border:0;margin:0;padding:0;min-width:0;display:flex}
-.devices legend,.try label{font-weight:600;margin-bottom:.45rem;padding:0;display:block}
-.devices label{position:relative}
-.devices input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;width:100%;height:100%}
-.devices span{display:block;padding:.6rem 1.05rem;border:1px solid #47617f;margin-left:-1px;background:rgb(6 13 24/.75)}
-.devices label:first-of-type span{border-radius:6px 0 0 6px;margin:0}
-.devices label:last-of-type span{border-radius:0 6px 6px 0}
-.devices :hover+span{background:#13233a}
-.devices :checked+span{background:#eaf2fb;color:var(--ink);font-weight:600;border-color:#eaf2fb}
-.devices :focus-visible+span{outline:3px solid var(--glow);outline-offset:2px;position:relative;z-index:1}
+.pick{border:0;margin:0;padding:0;min-width:0;display:flex}
+.pick legend,.try label{font-weight:600;margin-bottom:.45rem;padding:0;display:block}
+.pick label{position:relative}
+.pick input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;width:100%;height:100%}
+.pick span{display:block;padding:.6rem .85rem;border:1px solid #47617f;margin-left:-1px;background:rgb(6 13 24/.75)}
+.pick label:first-of-type span{border-radius:6px 0 0 6px;margin:0}
+.pick label:last-of-type span{border-radius:0 6px 6px 0}
+.pick :hover+span{background:#13233a}
+.pick :checked+span{background:#eaf2fb;color:var(--ink);font-weight:600;border-color:#eaf2fb}
+.pick :focus-visible+span{outline:3px solid var(--glow);outline-offset:2px;position:relative;z-index:1}
 .try>div{display:flex;gap:.6rem}
 .try input,.try button{font:inherit;line-height:1.65;color:#eaf2fb;background:rgb(6 13 24/.75);border:1px solid #47617f;border-radius:6px;padding:.6rem .85rem}
 .try input{width:9rem}
@@ -83,9 +88,9 @@ a:hover{text-decoration-thickness:2px}
  .ice{top:43.5%;height:15.6%}
  .ice::-webkit-slider-thumb{height:50%;margin-top:0;position:relative;top:25%}
  .ice::-moz-range-thumb{height:50%}
- .devices span{padding-inline:.8rem}
+ .pick span{padding-inline:.8rem}
 }
-@media(prefers-reduced-motion:reduce){.world,.frame{transition:none}}
+@media(prefers-reduced-motion:reduce){.world,.frame,.home-sky{transition:none}}
 
 /* home */
 .home section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1.2rem 4rem;padding-block:3.4rem;border-top:1px solid var(--frost)}

@@ -1,5 +1,5 @@
-// Pours ice into the empty bar. This is _draw_fill from winter.py for the browser,
-// so the preview matches the real banner. tests/test_pour.py compares the two.
+// Fills the bar. These are _pour_ice and _reveal from draw.py for the browser, so the
+// preview matches the real banner. tests/test_pour.py compares them.
 
 export const WIDTH = 2560, HEIGHT = 1440;
 export const BAR = { left: 684, right: 1872 };
@@ -72,4 +72,39 @@ export function pour(empty, out, fraction, ice, glow) {
   }
 
   for (let i = 0, j = 0; i < out.length; i += 4) { out[i] = img[j++]; out[i + 1] = img[j++]; out[i + 2] = img[j++]; out[i + 3] = 255; }
+}
+
+/* ---------- spring, summer and autumn ---------- */
+
+// Where the picture of the full bar sits in the banner.
+export const FULL = { x: 560, y: 560, w: 1440, h: 270 };
+const MIDDLE = 739, RADIUS = 38.5, MIN_REVEAL = 77;
+const smooth = (low, high, x) => { const t = clamp((x - low) / (high - low)); return t * t * (3 - 2 * t); };
+
+/** empty, full and out are RGBA pixels of FULL. seen says how much of the bar shows past what lies on it. */
+export function reveal(empty, full, seen, out, fraction, { glow, edge }) {
+  const tip = BAR.left + Math.max(Math.round((BAR.right - BAR.left) * clamp(fraction)), MIN_REVEAL);
+  for (let j = 0, i = 0; j < FULL.h; j++) {
+    const y = j + FULL.y - MIDDLE, height = Math.abs(y) / RADIUS;
+    for (let k = 0; k < FULL.w; k++, i += 4) {
+      const x = k + FULL.x;
+      const inTube = clamp(0.5 - (Math.hypot(x - clamp(x, BAR.left + RADIUS, BAR.right - RADIUS), y) - RADIUS));
+      const fill = Math.hypot(x - clamp(x, BAR.left + RADIUS, tip - RADIUS), y) - RADIUS;
+      const inFill = clamp(0.5 - fill);
+      const show = inFill * inTube + smooth(tip + 45, tip - 45, x) * (1 - inTube);
+      const atTip = fraction >= 1 ? 0 : inTube * seen[i / 4] / 255 * clamp((x - (tip - RADIUS)) / 20);
+      let dark = 1, rim = 0, ahead = 0;
+      if (atTip) {
+        dark = 1 - 0.42 * Math.exp(Math.min(fill, 0) / 7) * atTip * inFill;
+        rim = 0.8 * Math.exp(-(((fill + 1.4) / 1.25) ** 2)) * atTip * (1 - 0.35 * height);
+        ahead = 0.5 * Math.exp(-Math.max(x - tip, 0) / 34) * smooth(1.05, 0.2, height) * (1 - inFill) * atTip;
+      }
+      for (let c = 0; c < 3; c++) {
+        let v = (empty[i + c] + (full[i + c] - empty[i + c]) * show) * dark;
+        v += (edge[c] - v) * rim;
+        out[i + c] = v + glow[c] * ahead;
+      }
+      out[i + 3] = 255;
+    }
+  }
 }

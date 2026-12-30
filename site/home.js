@@ -1,9 +1,8 @@
-// The live banner on the home page. It draws the same picture as winter.py.
-import { HEIGHT, REGION, WIDTH, pour, readGlow } from "/pour.js";
+// The live banner on the home page. It draws the same picture as draw.py.
+import { FULL, HEIGHT, REGION, WIDTH, pour, readGlow, reveal } from "/pour.js";
+import SETTINGS from "/settings.js";
 
-// Same as settings.toml. tests/test_site.py checks that they match.
-const HANDLE = "@peme969";
-const GOALS = [500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 10000000, 100000000];
+const { handle: HANDLE, goals: GOALS, seasons: SEASONS, looks: LOOKS } = SETTINGS;
 const SAMPLE = [{ date: new Date().toLocaleDateString("en-CA"), subscribers: 312, goal: 500, change: 4 }];
 
 const SCREENS = {
@@ -14,32 +13,62 @@ const SCREENS = {
 };
 
 const $ = (s) => document.querySelector(s);
-const stage = $(".stage"), canvas = $("canvas"), ctx = canvas.getContext("2d");
+const sky = $(".home-sky"), stage = $(".stage"), canvas = $("canvas"), ctx = canvas.getContext("2d");
 const ice = $(".ice"), box = $("#count"), form = $(".controls"), say = $(".say");
 const num = (n) => n.toLocaleString("en-US");
 const goalFor = (n) => GOALS.find((g) => g > n) || GOALS.at(-1);
 const day = (d, o) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...o }).format(new Date(`${d}T00:00:00Z`));
 
-let art, today, shown;
+let art, today, shown, season;
 
 /* ---------- drawing ---------- */
 
 const picture = async (name) => { const i = new Image(); i.src = `/banner/${name}.webp`; await i.decode(); return i; };
 
-async function loadArt() {
+function pixels(img, x, y, w, h) {
+  const c = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d");
+  c.drawImage(img, -x, -y);
+  return c.getImageData(0, 0, w, h);
+}
+
+const loadShared = async () => {
   const font = (family, file) => new FontFace(family, `url(/banner/${file}.woff2)`).load().then((f) => document.fonts.add(f));
-  const [scene, iceLayer, icicles, badge, glow] = await Promise.all([
-    ...["scene", "ice", "icicles", "badge"].map(picture),
-    fetch("/banner/glow.bin").then((r) => { if (!r.ok) throw new Error("No artwork"); return r.arrayBuffer(); }),
-    font("EverFrame Count", "count"), font("EverFrame Label", "label")]);
-  const pixels = (img, x, y, w, h) => {
-    const c = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d");
-    c.drawImage(img, -x, -y);
-    return c.getImageData(0, 0, w, h);
-  };
-  const { x, y, w, h } = REGION, empty = pixels(scene, x, y, w, h);
-  return { scene, icicles, badge, empty, bar: new ImageData(w, h), glow: readGlow(glow),
-    ice: pixels(iceLayer, 0, 0, iceLayer.naturalWidth, iceLayer.naturalHeight).data };
+  const [badge] = await Promise.all([picture("badge"), font("EverFrame Count", "count"), font("EverFrame Label", "label")]);
+  return badge;
+};
+const shared = loadShared();
+
+async function loadWinter() {
+  const [scene, iceLayer, icicles, glow] = await Promise.all([
+    ...["scene", "ice", "icicles"].map((n) => picture(`winter/${n}`)),
+    fetch("/banner/winter/glow.bin").then((r) => { if (!r.ok) throw new Error("No artwork"); return r.arrayBuffer(); })]);
+  const { x, y, w, h } = REGION, empty = pixels(scene, x, y, w, h), bar = new ImageData(w, h), light = readGlow(glow);
+  const iceData = pixels(iceLayer, 0, 0, iceLayer.naturalWidth, iceLayer.naturalHeight).data;
+  return { scene, paint(fraction) {
+    pour(empty.data, bar.data, fraction, iceData, light);
+    ctx.putImageData(bar, x, y);
+    ctx.drawImage(icicles, 1696, 701);
+  } };
+}
+
+async function loadSeason(name) {
+  const [scene, full, seen] = await Promise.all(["scene", "full", "seen"].map((n) => picture(`${name}/${n}`)));
+  const { x, y, w, h } = FULL, empty = pixels(scene, x, y, w, h), bar = new ImageData(w, h);
+  const fullData = pixels(full, 0, 0, w, h).data, mask = pixels(seen, 0, 0, w, h).data.filter((_, i) => i % 4 === 0);
+  return { scene, paint(fraction) {
+    reveal(empty.data, fullData, mask, bar.data, fraction, LOOKS[name]);
+    ctx.putImageData(bar, x, y);
+  } };
+}
+
+const loaded = {};
+const artFor = (name) => loaded[name] ??= Promise.all([name === "winter" ? loadWinter() : loadSeason(name), shared])
+  .then(([own, badge]) => ({ ...own, badge }));
+
+// Same rule as season_for in draw.py.
+function seasonOn(date) {
+  const starts = Object.entries(SEASONS).map(([name, start]) => [start, name]).sort();
+  return (starts.filter(([start]) => start <= date.slice(5)).at(-1) || starts.at(-1))[1];
 }
 
 function write(text, x, y, family, size, color, room, align = "left") {
@@ -54,11 +83,8 @@ function write(text, x, y, family, size, color, room, align = "left") {
 function draw({ count, goal, change, date, since }, fill = count / goal) {
   const LEFT = 692, RIGHT = 1868, label = "EverFrame Label";
   // Only this part of the picture ever changes.
-  ctx.clearRect(640, 480, 1360, 460);
-  ctx.drawImage(art.scene, 640, 480, 1360, 460, 640, 480, 1360, 460);
-  pour(art.empty.data, art.bar.data, fill, art.ice, art.glow);
-  ctx.putImageData(art.bar, REGION.x, REGION.y);
-  ctx.drawImage(art.icicles, 1696, 701);
+  ctx.drawImage(art.scene, 560, 480, 1440, 460, 560, 480, 1440, 460);
+  art.paint(fill);
   ctx.drawImage(art.badge, RIGHT - art.badge.naturalWidth, 803);
 
   let room = RIGHT - LEFT;
@@ -73,7 +99,7 @@ function draw({ count, goal, change, date, since }, fill = count / goal) {
   const progress = count < goal ? `SUBSCRIBERS  ·  ${pct}%` : count < GOALS.at(-1) ? `GOAL REACHED  ·  NEXT: ${num(goalFor(count))}` : "GOAL REACHED";
   write(`${num(count)} / ${num(goal)}`, LEFT, 626, "EverFrame Count", 132, "#f8fafc", room);
   write(progress, LEFT, 840, label, 37, "#e8eef4", 660);
-  write(`${HANDLE}  ·  UPDATED DAILY  ·  ${day(date, { month: "short", day: "numeric", year: "numeric" })}`.replace(/·  \w+ \d+, \d+$/, (d) => d.toUpperCase()), LEFT, 888, label, 30, "#b0bdcb", 660);
+  write(`${HANDLE}  ·  UPDATED DAILY  ·  ${day(date, { month: "short", day: "numeric", year: "numeric" })}`.replace(/·  \w+ \d+, \d+$/, (d) => d.toUpperCase()), LEFT, 888, label, 30, `rgb(${LOOKS[season].small})`, 660);
 }
 
 /* ---------- controls ---------- */
@@ -90,10 +116,26 @@ function show(count, goal) {
   $(".reset").disabled = count === today.subscribers && goal === today.goal;
 }
 
+function explain() {
+  const start = day(`2001-${SEASONS[season]}`, { month: "long", day: "numeric" });
+  say.textContent = `${SCREENS[stage.dataset.device]} The ${season} banner starts on ${start}.`;
+}
+
 function device(name) {
   stage.dataset.device = name;
   form.elements.device.value = name;
-  say.textContent = SCREENS[name];
+}
+
+let asked;
+async function wear(name) {
+  asked = name;
+  const next = await artFor(name);
+  if (asked !== name) return; // another season was picked while this one loaded
+  art = next;
+  season = sky.dataset.season = name;
+  form.elements.season.value = name;
+  ctx.drawImage(art.scene, 0, 0, WIDTH, HEIGHT);
+  if (shown) draw(shown);
 }
 
 function poursIn() {
@@ -125,13 +167,13 @@ const latest = fetch("/api/status").then((r) => r.ok ? r.json() : Promise.reject
 latest.then((updates) => { if (updates.length) listUpdates(updates); });
 
 try {
-  let updates;
-  [art, updates] = await Promise.all([loadArt(), latest]);
+  const now = new Intl.DateTimeFormat("en-CA", { timeZone: SETTINGS.timezone }).format();
+  const [updates] = await Promise.all([latest, wear(seasonOn(now))]);
   [today] = updates.length ? updates : SAMPLE;
   if (!updates.length) $(".reset").textContent = "Show the sample";
-  ctx.drawImage(art.scene, 0, 0, WIDTH, HEIGHT);
   show(today.subscribers, today.goal);
   device(matchMedia("(max-width: 45rem)").matches ? "phone" : "computer");
+  explain();
   ice.hidden = form.hidden = false;
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) poursIn();
 
@@ -142,11 +184,21 @@ try {
   });
   box.addEventListener("blur", () => { box.value = shown.count; });
   $(".reset").addEventListener("click", () => show(today.subscribers, today.goal));
-  form.addEventListener("change", (e) => { if (e.target.name === "device") device(e.target.value); });
+  form.addEventListener("change", async (e) => {
+    if (e.target.name === "device") device(e.target.value);
+    if (e.target.name === "season") {
+      try { await wear(e.target.value); } catch {
+        delete loaded[e.target.value];
+        form.elements.season.value = season;
+        say.textContent = "That season did not load. Check your connection and pick it again.";
+        return;
+      }
+    }
+    explain();
+  });
   form.addEventListener("submit", (e) => e.preventDefault());
 } catch (e) {
   // The page still makes sense with a still picture.
   console.error(e);
-  $(".world > img").src = "/img/sample-banner.webp";
-  canvas.remove();
+  canvas.replaceWith(Object.assign(new Image(), { src: "/img/sample-banner.webp", alt: "Sample EverFrame banner" }));
 }

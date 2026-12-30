@@ -10,3 +10,10 @@ goals = [
   500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000,
   250_000, 500_000, 1_000_000, 10_000_000, 100_000_000,
 ]
+
+# When each season's banner starts, as month-day. To keep one banner all year, leave only that line.
+[seasons]
+spring = "03-01"   # cherry blossom
+summer = "06-01"   # sunflowers and honeycomb
+autumn = "09-01"   # harvest moon
+winter = "12-01"   # snow and ice
