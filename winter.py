@@ -2,10 +2,10 @@
 
 To preview any count:
 
-    python winter.py --subs 312
+    python winter.py --subs 312 --change 50
 """
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -28,7 +28,13 @@ TOP, RIM_TOP = 701, 694
 STRAIGHT_LEFT, STRAIGHT_RIGHT = 720, 1837
 CAP = 36                      # corner radius of the ice
 MIN_FILL = 2 * CAP
-CENTER_X = 1280
+
+# Everything lines up with the ends of the bar, inside the centered 1544x423 area
+# that YouTube shows on every device (x 508 to 2052, y 509 to 931).
+TEXT_LEFT, TEXT_RIGHT = 692, 1868
+
+GREEN, RED, NEUTRAL = (74, 222, 128), (255, 107, 107), (196, 208, 221)
+MINUS = "\u2212"
 
 
 def goal_for(subs):
@@ -114,15 +120,33 @@ def _draw_icicles(img):
     area[:] = area * (1 - a) + ice[..., :3] * a
 
 
-def _text(draw, y, text, font, size, color, max_width=1200):
-    f = ImageFont.truetype(str(FONTS / font), size)
+def _font(draw, text, name, size, max_width):
+    """The font at this size, or smaller if the text would be too wide."""
+    f = ImageFont.truetype(str(FONTS / name), size)
     while draw.textlength(text, font=f) > max_width:
         size -= 1
-        f = ImageFont.truetype(str(FONTS / font), size)
-    draw.text((CENTER_X, y), text, font=f, fill=color, anchor="ms")
+        f = ImageFont.truetype(str(FONTS / name), size)
+    return f
 
 
-def render(subs, goal=None, when=None):
+def _draw_change(draw, change, since, when):
+    """Subscribers gained or lost since the last update, above the bar's right end.
+
+    Returns how much width it used.
+    """
+    color = GREEN if change > 0 else RED if change < 0 else NEUTRAL
+    number = f"{'+' if change > 0 else MINUS if change < 0 else ''}{abs(change):,}"
+    days = (when.date() - since).days
+    label = "SINCE YESTERDAY" if days == 1 else f"SINCE {since:%b} {since.day}".upper()
+    big = _font(draw, number, "Lato-Medium.ttf", 84, 300)
+    small = _font(draw, label, "Lato-Medium.ttf", 29, 300)
+    draw.text((TEXT_RIGHT, 592), number, font=big, fill=color, anchor="rs")
+    draw.text((TEXT_RIGHT, 632), label, font=small, fill=(196, 208, 221), anchor="rs")
+    return max(draw.textlength(number, font=big), draw.textlength(label, font=small))
+
+
+def render(subs, goal=None, when=None, change=None, since=None):
+    """Draw the banner. Leave out change and since when there is no earlier count."""
     goal = goal or goal_for(subs)
     when = when or datetime.now(ZoneInfo(TIMEZONE))
     img = _load("scene.png")
@@ -130,13 +154,21 @@ def render(subs, goal=None, when=None):
     _draw_icicles(img)
 
     out = Image.fromarray(img.round().astype(np.uint8))
+    badge = Image.open(ASSETS / "badge.png").convert("RGBA")
+    out.paste(badge, (TEXT_RIGHT - badge.width, 803), badge)
+
     d = ImageDraw.Draw(out)
+    room = TEXT_RIGHT - TEXT_LEFT
+    if change is not None:
+        room -= _draw_change(d, change, since, when) + 50
     pct = min(subs / goal * 100, 100)
     date = f"{when:%b} {when.day}, {when.year}".upper()
-    _text(d, 626, f"{subs:,} / {goal:,}", "DejaVuSerif.ttf", 132, (248, 250, 252))
-    _text(d, 837, f"SUBSCRIBERS  ·  {pct:.1f}%", "Lato-Medium.ttf", 35, (232, 238, 244))
-    _text(d, 885, f"{HANDLE}  ·  UPDATED DAILY  ·  {date}", "Lato-Medium.ttf", 29,
-          (176, 189, 203))
+    for y, text, font, size, color, width in [
+        (626, f"{subs:,} / {goal:,}", "DejaVuSerif.ttf", 132, (248, 250, 252), room),
+        (840, f"SUBSCRIBERS  ·  {pct:.1f}%", "Lato-Medium.ttf", 37, (232, 238, 244), 660),
+        (888, f"{HANDLE}  ·  UPDATED DAILY  ·  {date}", "Lato-Medium.ttf", 30, (176, 189, 203), 660),
+    ]:
+        d.text((TEXT_LEFT, y), text, font=_font(d, text, font, size, width), fill=color, anchor="ls")
     return out
 
 
@@ -144,9 +176,11 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--subs", type=int, required=True)
     p.add_argument("--goal", type=int)
+    p.add_argument("--change", type=int, help="Subscribers gained since yesterday, e.g. 50 or -3")
     p.add_argument("--date", help="YYYY-MM-DD, defaults to today")
     p.add_argument("--out", default="banner.png")
     a = p.parse_args()
-    when = datetime.strptime(a.date, "%Y-%m-%d") if a.date else None
-    render(a.subs, a.goal, when).save(a.out, optimize=True)
+    when = datetime.strptime(a.date, "%Y-%m-%d") if a.date else datetime.now(ZoneInfo(TIMEZONE))
+    yesterday = when.date() - timedelta(days=1)
+    render(a.subs, a.goal, when, a.change, yesterday).save(a.out, optimize=True)
     print(f"Saved {a.out}")
