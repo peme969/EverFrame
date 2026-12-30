@@ -3,8 +3,13 @@
 To preview any count:
 
     python winter.py --subs 312 --change 50
+    python winter.py --subs 503 --goal 500      the day a goal is reached
+
+site/pour.js is a copy of _draw_fill for the website. Change both together:
+tests/test_pour.py fails if they stop matching.
 """
 import argparse
+import tomllib
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -15,12 +20,10 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent
 ASSETS, FONTS = ROOT / "assets" / "winter", ROOT / "fonts"
 
-HANDLE = "@peme969"
-TIMEZONE = "America/Chicago"
-
-# When a goal is reached, the bar moves on to the next one.
-GOALS = [500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000,
-         250_000, 500_000, 1_000_000, 10_000_000, 100_000_000]
+SETTINGS = tomllib.loads((ROOT / "settings.toml").read_text(encoding="utf-8"))
+HANDLE = SETTINGS["handle"]
+TIMEZONE = SETTINGS["timezone"]
+GOALS = sorted(SETTINGS["goals"])
 
 # Bar geometry in pixels, measured from the original artwork.
 BAR_LEFT, BAR_RIGHT = 684, 1872
@@ -37,7 +40,13 @@ GREEN, RED, NEUTRAL = (74, 222, 128), (255, 107, 107), (196, 208, 221)
 MINUS = "\u2212"
 
 
-def goal_for(subs):
+def goal_for(subs, before=None):
+    """The goal to show. Pass the previous count as `before`, so the day a goal
+    is reached shows it as a full bar. The next goal takes over the day after."""
+    if before is not None:
+        reached = [g for g in GOALS if before < g <= subs]
+        if reached:
+            return reached[-1]
     return next((g for g in GOALS if g > subs), GOALS[-1])
 
 
@@ -162,10 +171,14 @@ def render(subs, goal=None, when=None, change=None, since=None):
     if change is not None:
         room -= _draw_change(d, change, since, when) + 50
     pct = min(subs / goal * 100, 100)
+    # Round down, so the bar never claims 100% before the goal is reached.
+    progress = f"SUBSCRIBERS  ·  {int(pct * 10) / 10:.1f}%"
+    if subs >= goal:
+        progress = f"GOAL REACHED  ·  NEXT: {goal_for(subs):,}" if subs < GOALS[-1] else "GOAL REACHED"
     date = f"{when:%b} {when.day}, {when.year}".upper()
     for y, text, font, size, color, width in [
         (626, f"{subs:,} / {goal:,}", "DejaVuSerif.ttf", 132, (248, 250, 252), room),
-        (840, f"SUBSCRIBERS  ·  {pct:.1f}%", "Lato-Medium.ttf", 37, (232, 238, 244), 660),
+        (840, progress, "Lato-Medium.ttf", 37, (232, 238, 244), 660),
         (888, f"{HANDLE}  ·  UPDATED DAILY  ·  {date}", "Lato-Medium.ttf", 30, (176, 189, 203), 660),
     ]:
         d.text((TEXT_LEFT, y), text, font=_font(d, text, font, size, width), fill=color, anchor="ls")

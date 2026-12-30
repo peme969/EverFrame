@@ -2,13 +2,14 @@ name: Daily YouTube banner
 
 on:
   schedule:
-    # GitHub cron is UTC. Midnight in America/Chicago is 05:00 or 06:00 UTC
-    # depending on daylight saving time. banner.py uploads once per Central day.
-    - cron: '0 5,6 * * *'
+    # UTC. Midnight in America/Chicago is 05:00 or 06:00 UTC depending on daylight
+    # saving time. GitHub can start jobs hours late, and YouTube can have a bad minute,
+    # so there are more tries later. banner.py stops at once if today's banner is up.
+    - cron: '7 5,6,9,13,18 * * *'
   workflow_dispatch:
     inputs:
       force_upload:
-        description: Upload now instead of waiting for midnight Central
+        description: Upload now, even if today's banner is already up
         required: false
         type: boolean
         default: false
@@ -23,6 +24,7 @@ concurrency:
 jobs:
   update-banner:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,10 +32,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
+          cache: pip
       - run: pip install -r requirements.txt
-      - name: Render and upload once per Central day
+      - name: Render and upload once per day
         env:
-          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
           YOUTUBE_CHANNEL_ID: ${{ vars.YOUTUBE_CHANNEL_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -76,5 +78,11 @@ jobs:
           git add history.json
           if ! git diff --cached --quiet; then
             git commit -m "Record daily banner update"
+            # Someone may have pushed to main while this ran.
+            for try in 1 2 3; do
+              git push && exit 0
+              sleep 3
+              git pull --rebase origin main
+            done
             git push
           fi

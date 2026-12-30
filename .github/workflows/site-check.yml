@@ -21,13 +21,17 @@ jobs:
       - name: Open the public pages
         run: |
           failed=0
-          for path in / /privacy /terms; do
-            url="https://everframe.peme969.dev$path"
-            if curl -fsS --retry 3 --retry-all-errors --retry-delay 10 --max-time 20 -o page.html "$url" && grep -q EverFrame page.html; then
+          check() {
+            url="https://everframe.peme969.dev$1"
+            if curl -fsS --retry 3 --retry-all-errors --retry-delay 10 --max-time 20 -o page "$url" && grep -q "$2" page; then
               echo "OK      $url"
             else
               echo "::error::$url did not load correctly"
               failed=1
             fi
-          done
+          }
+          check / EverFrame
+          check /privacy EverFrame
+          check /terms EverFrame
+          check /api/status '"subscribers"'
           exit $failed

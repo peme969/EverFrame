@@ -2,6 +2,7 @@
   // Hosts everframe.peme969.dev on Cloudflare Workers.
   // Public pages come straight from site/ (/privacy is privacy.html, and so on).
   // /admin and /api go through src/worker.js, which asks for the admin password.
+  // The one exception is /api/status, the public numbers on the home page.
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "everframe",
   "main": "src/worker.js",
@@ -15,7 +16,7 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/admin", "/admin/*", "/api/*"]
   },
-  "vars": { "GITHUB_REPO": "peme969/peme969-youtube-banner" },
+  "vars": { "GITHUB_REPO": "peme969/EverFrame" },
   // Secrets, added in the Cloudflare dashboard and never in this file:
   //   ADMIN_PASSWORD  at least 10 characters
   //   GITHUB_TOKEN    fine-grained, this repository only, Actions: Read-only

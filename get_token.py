@@ -66,6 +66,20 @@ def main():
     print("\nSave this as the GitHub secret YOUTUBE_REFRESH_TOKEN. Treat it like a password:\n")
     print(token["refresh_token"])
 
+    # Say which channel this is, since it is easy to pick the wrong one in Google's list.
+    request = urllib.request.Request("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
+                                     headers={"Authorization": f"Bearer {token['access_token']}"})
+    try:
+        with urllib.request.urlopen(request) as r:
+            items = json.load(r).get("items", [])
+    except urllib.error.HTTPError as e:
+        print(f"\nThe token works, but YouTube did not say which channel it is for:\n{e.read().decode()}")
+        return
+    if not items:
+        sys.exit("\nThis account has no YouTube channel. Run this again and pick the channel itself.")
+    print(f"\nIt is for the channel \"{items[0]['snippet']['title']}\". Save this as the variable YOUTUBE_CHANNEL_ID:\n")
+    print(items[0]["id"])
+
 
 if __name__ == "__main__":
     main()

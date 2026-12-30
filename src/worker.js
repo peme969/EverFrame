@@ -1,11 +1,14 @@
-// The private side of everframe.peme969.dev: sign-in, plus a read-only view of
-// the GitHub Actions runs. It never writes to GitHub or YouTube.
+// The moving parts of everframe.peme969.dev: /api/status for the public home page,
+// and the admin side, which is sign-in plus a read-only view of the GitHub Actions
+// runs. It never writes to GitHub or YouTube.
 import { splitLog } from "./log.js";
 
 const COOKIE = "__Host-everframe";
 const SESSION_DAYS = 7;
 const BANNER = "daily-banner.yml";
 const SITE = "site-check.yml";
+// Central hour after which today counts as missed: the last scheduled try, plus GitHub's usual delay.
+const LAST_TRY = 20;
 const FILES = ["banner-full.png", "youtube-live.png", "report.json"];
 const enc = new TextEncoder();
 
@@ -23,6 +26,8 @@ export default {
         return text("Not found", 404);
       }
       if (request.method !== "GET" && request.method !== "HEAD") return text("Not allowed", 405);
+
+      if (path === "/api/status") return await publicStatus(env);
 
       const signedIn = await validSession(request, env);
       if (path.startsWith("/api/")) {
@@ -87,6 +92,28 @@ async function validSession(request, env) {
   return crypto.subtle.verify("HMAC", await sessionKey(env), mac, enc.encode(found[1]));
 }
 
+/* ---------- public ---------- */
+
+// What the banner says today and the updates before it. All of it is already
+// public in history.json, and this needs no secret.
+async function publicStatus(env) {
+  const updates = (await readHistory(env)).slice(0, 30).map((h, i, all) => ({
+    date: h.date, subscribers: h.subscribers, goal: h.goal,
+    change: all[i + 1] ? h.subscribers - all[i + 1].subscribers : null,
+    since: all[i + 1]?.date ?? null,
+  }));
+  return new Response(JSON.stringify({ updates }), {
+    headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" },
+  });
+}
+
+async function readHistory(env) {
+  const r = await fetch(`${env.GITHUB_RAW || "https://raw.githubusercontent.com"}/${env.GITHUB_REPO}/main/history.json`,
+    { cf: { cacheTtl: 300, cacheEverything: true } });
+  if (!r.ok) throw new GitHubError("Could not read history.json from GitHub.", "github");
+  return (await r.json()).sort((a, b) => b.date.localeCompare(a.date));
+}
+
 /* ---------- GitHub ---------- */
 
 class GitHubError extends Error {
@@ -95,7 +122,8 @@ class GitHubError extends Error {
 
 async function github(env, path) {
   if (!env.GITHUB_TOKEN) throw new GitHubError("Add a GITHUB_TOKEN secret in Cloudflare so the dashboard can read your runs.", "no_token");
-  const r = await fetch(`${env.GITHUB_API || "https://api.github.com"}/repos/${env.GITHUB_REPO}${path}`, {
+  const base = env.GITHUB_API || "https://api.github.com";
+  const ask = (address) => fetch(address, {
     headers: {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json",
@@ -104,6 +132,11 @@ async function github(env, path) {
     },
     redirect: "manual",
   });
+  let r = await ask(`${base}/repos/${env.GITHUB_REPO}${path}`);
+  // GitHub points to the new address after the repository is renamed. Only follow it
+  // on GitHub's API itself, because the request carries the token.
+  const moved = [301, 307, 308].includes(r.status) && r.headers.get("Location");
+  if (moved && moved.startsWith(`${base}/`)) r = await ask(moved);
   if (r.status === 401) throw new GitHubError("GitHub rejected the token. It may have expired. Create a new one and update GITHUB_TOKEN in Cloudflare.", "bad_token");
   if (r.status === 403 || r.status === 429) {
     throw r.headers.get("x-ratelimit-remaining") === "0"
@@ -159,6 +192,10 @@ const centralNow = () => {
   }).formatToParts(new Date()).map((x) => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
 };
+// The schedule tries several times a day. Tries that found today's banner already up
+// succeed without publishing a report.
+const withFiles = (r, files = {}) => ({ ...runView(r), files,
+  idle: r.event === "schedule" && r.conclusion === "success" && !files["report.json"] && Date.now() - Date.parse(r.run_started_at) < 29 * 864e5 });
 const dayBefore = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
 
 async function filesByRun(env) {
@@ -178,7 +215,7 @@ const readReport = async (env, files) => {
 
 async function overview(env) {
   const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-  const first = await github(env, `/actions/workflows/${BANNER}/runs?per_page=30&branch=main`);
+  const first = await github(env, `/actions/workflows/${BANNER}/runs?per_page=100&branch=main`);
   const count = (s) => get(env, `/actions/workflows/${SITE}/runs?per_page=1&branch=main&status=${s}&created=%3E%3D${since}`).then((x) => x.total_count);
   // The website check is missing until its workflow is merged. Show that as "no checks yet".
   const site = async () => {
@@ -190,12 +227,11 @@ async function overview(env) {
     first.json(),
     get(env, `/actions/workflows/${BANNER}`),
     filesByRun(env),
-    fetch(`${env.GITHUB_RAW || "https://raw.githubusercontent.com"}/${env.GITHUB_REPO}/main/history.json`)
-      .then((r) => { if (!r.ok) throw new GitHubError("Could not read history.json from GitHub.", "github"); return r.json(); }),
+    readHistory(env),
     site().catch((e) => { if (e.code === "gone") return { recent: [], passed: 0, failed: 0 }; throw e; }),
   ]);
 
-  const list = runs.workflow_runs.map((r) => ({ ...runView(r), files: files[r.id] || {} }));
+  const list = runs.workflow_runs.map((r) => withFiles(r, files[r.id])).filter((r) => !r.idle);
   const shown = list.find((r) => r.files["report.json"]);
   const now = centralNow();
   const done = Object.fromEntries(history.map((h) => [h.date, h]));
@@ -203,7 +239,7 @@ async function overview(env) {
   const days = [];
   for (let i = 29; i >= 0; i--) {
     const date = dayBefore(now.date, i);
-    const state = done[date] ? "done" : date < start ? "none" : date === now.date && now.hour < 12 ? "due" : "missed";
+    const state = done[date] ? "done" : date < start ? "none" : date === now.date && now.hour < LAST_TRY ? "due" : "missed";
     days.push({ date, state, subscribers: done[date]?.subscribers ?? null, goal: done[date]?.goal ?? null });
   }
   return json({
@@ -230,7 +266,7 @@ async function api(path, url, env) {
       }),
       file === BANNER ? filesByRun(env) : {}]);
     return json({ total: data.total_count, page: n, pages: Math.min(Math.ceil(data.total_count / 25), 40),
-      runs: data.workflow_runs.map((r) => ({ ...runView(r), files: files[r.id] || {} })) });
+      runs: data.workflow_runs.map((r) => file === BANNER ? withFiles(r, files[r.id]) : { ...runView(r), files: {} }) });
   }
 
   if ((m = path.match(/^\/api\/runs\/(\d+)$/))) {
