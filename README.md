@@ -81,3 +81,18 @@ node --test tests/*.test.mjs
 ```
 
 From 1,000 subscribers up, YouTube's API rounds the count to three significant digits.
+
+## License
+
+Copyright (C) 2026 peme969
+
+The code in this repository is free software under the
+[GNU General Public License, version 3](LICENSE). You can use, study, change and share it. If you
+share a changed version, it has to stay under the same license with its source code available.
+It comes without any warranty.
+
+The license does not cover:
+
+- the EverFrame name and logo, and the banner artwork (`assets/`, `site/img/` and the pictures
+  in `site/banner/`). These belong to peme969. Use your own if you run a copy.
+- the fonts, which keep their own licenses. See the license files in `fonts/` and `site/fonts/`.
