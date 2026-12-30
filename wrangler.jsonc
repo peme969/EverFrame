@@ -16,7 +16,7 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/admin", "/admin/*", "/api/*"]
   },
-  "vars": { "GITHUB_REPO": "peme969/peme969-youtube-banner" },
+  "vars": { "GITHUB_REPO": "peme969/EverFrame" },
   // Secrets, added in the Cloudflare dashboard and never in this file:
   //   ADMIN_PASSWORD  at least 10 characters
   //   GITHUB_TOKEN    fine-grained, this repository only, Actions: Read-only

@@ -77,3 +77,17 @@ test("scheduled tries with nothing to do are marked, and left out of the overvie
   assert.deepEqual(overview.runs.map((r) => r.id), [2, 1]);
   assert.equal(overview.latest.report.subscribers, 144);
 });
+
+test("the dashboard survives a renamed repository, and keeps the token on GitHub", async () => {
+  let to = "https://api.github.com/repositories/1/actions/workflows/x";
+  globalThis.fetch = async (url) => {
+    asked.push(url);
+    return url.includes("/repos/me/repo/") ? new Response("{}", { status: 301, headers: { Location: to } })
+      : Response.json({ total_count: 0, workflow_runs: [], artifacts: [] });
+  };
+  const Cookie = (await signIn("correct horse")).headers.get("Set-Cookie").split(";")[0];
+  assert.equal((await (await get("/api/runs", { Cookie })).json()).total, 0);
+  to = "https://evil.example/";
+  await get("/api/runs", { Cookie });
+  assert.ok(!asked.some((u) => u.includes("evil")));
+});

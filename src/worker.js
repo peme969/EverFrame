@@ -122,7 +122,8 @@ class GitHubError extends Error {
 
 async function github(env, path) {
   if (!env.GITHUB_TOKEN) throw new GitHubError("Add a GITHUB_TOKEN secret in Cloudflare so the dashboard can read your runs.", "no_token");
-  const r = await fetch(`${env.GITHUB_API || "https://api.github.com"}/repos/${env.GITHUB_REPO}${path}`, {
+  const base = env.GITHUB_API || "https://api.github.com";
+  const ask = (address) => fetch(address, {
     headers: {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json",
@@ -131,6 +132,11 @@ async function github(env, path) {
     },
     redirect: "manual",
   });
+  let r = await ask(`${base}/repos/${env.GITHUB_REPO}${path}`);
+  // GitHub points to the new address after the repository is renamed. Only follow it
+  // on GitHub's API itself, because the request carries the token.
+  const moved = [301, 307, 308].includes(r.status) && r.headers.get("Location");
+  if (moved && moved.startsWith(`${base}/`)) r = await ask(moved);
   if (r.status === 401) throw new GitHubError("GitHub rejected the token. It may have expired. Create a new one and update GITHUB_TOKEN in Cloudflare.", "bad_token");
   if (r.status === 403 || r.status === 429) {
     throw r.headers.get("x-ratelimit-remaining") === "0"
