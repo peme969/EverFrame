@@ -15,7 +15,7 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -119,11 +119,11 @@ def check_live(url: str | None, rendered: Image.Image, previous: Image.Image) ->
         return None
 
     def text_area(image: Image.Image) -> np.ndarray:
-        area = image.convert("L").resize((2560, 1440)).crop((900, 500, 1660, 900))
+        area = image.convert("L").resize((2560, 1440)).crop((680, 500, 1880, 900))
         return np.asarray(area, dtype=np.float32)
 
     shown, today, before = text_area(live), text_area(rendered), text_area(previous)
-    # Compare only where the two banners differ (the digits and the date), so
+    # Compare only where the two banners differ (the digits, the change and the date), so
     # YouTube's compression of the rest doesn't hide a one-digit change.
     changed = np.abs(today - before) > 40
     if not changed.any():
@@ -149,6 +149,14 @@ def write_summary(text: str) -> None:
 
 def load_history() -> list[dict]:
     return json.loads(HISTORY.read_text()) if HISTORY.exists() else []
+
+
+def last_change(subscribers: int, day: str) -> dict:
+    """How the count moved since the newest entry before this day, for winter.render."""
+    last = next((e for e in load_history() if e["date"] < day), None)
+    if not last:
+        return {}
+    return {"change": subscribers - last["subscribers"], "since": date.fromisoformat(last["date"])}
 
 
 def record_history(now: datetime, subscribers: int, goal: int) -> None:
@@ -187,9 +195,11 @@ def main() -> int:
 
         stage = "drawing the banner"
         OUT_DIR.mkdir(exist_ok=True)
-        rendered = winter.render(subscribers, goal, now)
+        moved = last_change(subscribers, report["date"])
+        rendered = winter.render(subscribers, goal, now, **moved)
         rendered.save(OUT, "PNG", optimize=True)
-        print(f"Rendered banner: {subscribers:,} / {goal:,}")
+        change = f"{moved['change']:+,} since {moved['since']}" if moved else "no earlier count"
+        print(f"Rendered banner: {subscribers:,} / {goal:,} ({change})")
 
         stage = "publishing to YouTube"
         url = upload(channel_id)
@@ -202,7 +212,8 @@ def main() -> int:
     # The banner is up. A problem while checking it must not fail the run.
     try:
         last = next((e for e in load_history() if e["date"] != report["date"]), None)
-        previous = (winter.render(last["subscribers"], last["goal"], datetime.fromisoformat(last["date"]))
+        previous = (winter.render(last["subscribers"], last["goal"], datetime.fromisoformat(last["date"]),
+                                  **last_change(last["subscribers"], last["date"]))
                     if last else winter.render(max(subscribers - 1, 0), goal, now - timedelta(days=1)))
         report["live_check"] = check_live(url, rendered, previous)
     except Exception as exc:
@@ -214,8 +225,8 @@ def main() -> int:
     record_history(now, subscribers, goal)
     write_report(**report)
     seen = {True: "Yes", False: "Not yet", None: "Could not check"}[report["live_check"]]
-    write_summary(f"### Banner updated\n\n| Subscribers | Goal | Live on YouTube |\n| --- | --- | --- |\n"
-                  f"| {subscribers:,} | {goal:,} | {seen} |\n\nThe full 2560x1440 image is `banner-full.png` under Artifacts.")
+    write_summary(f"### Banner updated\n\n| Subscribers | Change | Goal | Live on YouTube |\n| --- | --- | --- | --- |\n"
+                  f"| {subscribers:,} | {change} | {goal:,} | {seen} |\n\nThe full 2560x1440 image is `banner-full.png` under Artifacts.")
     return 0
 
 

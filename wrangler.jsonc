@@ -6,6 +6,7 @@
   "name": "everframe",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-28",
+  "preview_urls": false,
   "routes": [{ "pattern": "everframe.peme969.dev", "custom_domain": true }],
   "assets": {
     "directory": "./site",
