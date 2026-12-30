@@ -3,3 +3,5 @@ banner.png
 out/
 .dev.vars
 .wrangler/
+.pytest_cache/
+node_modules/

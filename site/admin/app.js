@@ -72,8 +72,8 @@ function headline(d) {
     if (latest?.report?.date === today.date && latest.report.live_check === false) return ["running", "Today’s banner was sent, but YouTube isn’t showing it yet", `${count}. YouTube can take a while to switch.`];
     return ["passed", "Today’s banner is up", `${count}.`];
   }
-  if (runs[0] && kindOf(runs[0]) === "failed") return ["failed", "The last banner update failed", "Open the run to see which step stopped."];
-  if (today.state === "due") return ["skipped", "Today’s banner hasn’t run yet", "GitHub often starts it a few hours after midnight Central. It can still run until noon."];
+  if (runs[0] && kindOf(runs[0]) === "failed") return ["failed", "The last banner update failed", `${today.state === "due" ? "EverFrame tries again later today. " : ""}Open the run to see which step stopped.`];
+  if (today.state === "due") return ["skipped", "Today’s banner hasn’t run yet", "GitHub often starts it hours after midnight Central. It gets five tries through the day."];
   return ["failed", "Today’s banner was missed", "Run it by hand from GitHub Actions with “Upload now” ticked."];
 }
 
@@ -145,6 +145,41 @@ function uptime(d) {
       h("div", { class: "ends" }, h("span", {}, recent.length ? when(recent[0].started) : "Checks run every 8 hours"), h("span", {}, "Latest check")))));
 }
 
+function growth(days) {
+  const sec = h("section", {}, h("div", { class: "head" }, h("h2", {}, "Subscribers, last 30 days")));
+  const points = days.map((d, i) => ({ ...d, i })).filter((d) => d.subscribers != null);
+  if (points.length < 2) { sec.append(h("p", { class: "box blank" }, "The chart appears after two daily updates.")); return sec; }
+  const W = 1000, H = 220, counts = points.map((p) => p.subscribers), low = Math.min(...counts), high = Math.max(...counts);
+  // Round steps for about four grid lines.
+  const raw = Math.max((high - low) / 3, 1), unit = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map((k) => k * unit).find((s) => s >= raw);
+  const from = Math.max(0, Math.floor(low / step) * step - (low % step ? 0 : step)), to = Math.ceil(high / step) * step + (high % step ? 0 : step);
+  const x = (i) => i / 29 * 100, y = (n) => (1 - (n - from) / (to - from)) * 100;
+  const svg = (tag, props) => { const e = document.createElementNS(SVG, tag); for (const k in props) e.setAttribute(k, props[k]); return e; };
+  const line = svg("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", "aria-hidden": "true" });
+  line.append(svg("polyline", { points: points.map((p) => `${x(p.i) / 100 * W},${y(p.subscribers) / 100 * H}`).join(" "), "vector-effect": "non-scaling-stroke" }));
+  const place = (el, left, top) => { if (left != null) el.style.left = `${left}%`; if (top != null) el.style.top = `${top}%`; return el; };
+  const grid = [];
+  for (let n = from; n <= to; n += step) grid.push(place(h("span", { class: "grid" }, h("small", {}, num(n))), null, y(n)));
+  const dots = points.map((p) => place(h("i"), x(p.i), y(p.subscribers)));
+  const tip = h("div", { class: "tip", hidden: true }), cross = h("b", { hidden: true });
+  const change = (k) => k ? points[k].subscribers - points[k - 1].subscribers : null;
+  const signed = (n) => n == null ? "First update" : n ? `${n > 0 ? "+" : "\u2212"}${num(Math.abs(n))}` : "No change";
+  const plot = h("div", { class: "plot", role: "img", "aria-label": `Subscribers went from ${num(counts[0])} on ${dayName(points[0].date)} to ${num(counts.at(-1))} on ${dayName(points.at(-1).date)}` }, grid, line, cross, dots, tip);
+  plot.addEventListener("pointermove", (e) => {
+    const r = plot.getBoundingClientRect(), at = (e.clientX - r.left) / r.width * 29;
+    const k = points.reduce((best, p, j) => Math.abs(p.i - at) < Math.abs(points[best].i - at) ? j : best, 0), p = points[k];
+    tip.replaceChildren(h("strong", {}, num(p.subscribers)), h("span", {}, `${dayName(p.date)}, ${signed(change(k)).toLowerCase()}`));
+    tip.hidden = cross.hidden = false;
+    place(cross, x(p.i)); place(tip, x(p.i), y(p.subscribers));
+    tip.classList.toggle("left", p.i > 15);
+  });
+  plot.addEventListener("pointerleave", () => { tip.hidden = cross.hidden = true; });
+  sec.append(h("div", { class: "box chart" }, plot, h("div", { class: "ends" }, h("span", {}, dayName(days[0].date)), h("span", {}, "Today")),
+    h("details", {}, h("summary", {}, "Show as a table"), h("table", {}, h("tr", {}, ["Day", "Subscribers", "Change", "Goal"].map((t) => h("th", {}, t))),
+      points.map((p, k) => h("tr", {}, [dayName(p.date), num(p.subscribers), signed(change(k)), num(p.goal)].map((t) => h("td", {}, t)))).reverse()))));
+  return sec;
+}
+
 async function overviewPage() {
   const d = await load("/api/overview");
   const [kind, title, sub] = headline(d);
@@ -152,7 +187,7 @@ async function overviewPage() {
   return ["Overview", [
     h("div", { class: "title" }, mark(kind), h("div", {}, h("h1", {}, title), h("p", { class: "muted" }, sub))),
     h("div", { class: "duo" }, channelView(d.latest), checks(d)),
-    uptime(d), renders(d.runs),
+    growth(d.days), uptime(d), renders(d.runs),
     h("section", {}, h("div", { class: "head" }, h("h2", {}, "Latest runs"), h("a", { href: "/admin/runs", "data-nav": true }, "All runs")), runList(d.runs.slice(0, 5))),
   ]];
 }
@@ -161,9 +196,10 @@ async function overviewPage() {
 
 function runList(runs) {
   if (!runs.length) return h("p", { class: "box blank" }, "No runs to show.");
-  return h("ul", { class: "runs box" }, runs.map((r) => h("li", {}, mark(kindOf(r), stateName(r)),
+  return h("ul", { class: "runs box" }, runs.map((r) => h("li", {}, r.idle ? mark("skipped", "Nothing to do") : mark(kindOf(r), stateName(r)),
     h("div", {}, h("a", { href: `/admin/runs/${r.id}`, "data-nav": true }, r.title),
       r.files["banner-full.png"] && h("span", { class: "tag" }, "Has image"),
+      r.idle && h("span", { class: "tag" }, "Banner was already up"),
       h("small", {}, `#${r.number}${r.attempt > 1 ? `, attempt ${r.attempt}` : ""}: ${EVENTS[r.event] || r.event}${r.event === "schedule" ? "" : ` (${r.actor})`} on ${r.branch}`)),
     timeEl(r.started), h("span", { class: "took" }, took(r.started, r.ended)))));
 }

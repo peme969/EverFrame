@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the channel banner with the live subscriber count and publish it.
 
-    python banner.py --upload           once per Central day (used by the schedule)
+    python banner.py --upload           once per day (used by the schedule)
     python banner.py --upload --force   right now
 
 Each run leaves three files in out/ for the workflow to publish: the full banner,
@@ -22,6 +22,8 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import requests
 from PIL import Image
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 import winter
 
@@ -32,6 +34,7 @@ LIVE = OUT_DIR / "youtube-live.png"
 REPORT = OUT_DIR / "report.json"
 HISTORY = ROOT / "history.json"
 TZ = ZoneInfo(winter.TIMEZONE)
+CHANNELS = "https://www.googleapis.com/youtube/v3/channels"
 
 
 def debug(message: str) -> None:
@@ -40,18 +43,20 @@ def debug(message: str) -> None:
         print(f"::debug::{message}", flush=True)
 
 
-def fetch_channel(channel_id: str) -> dict:
-    key = os.environ["YOUTUBE_API_KEY"]
-    r = requests.get("https://www.googleapis.com/youtube/v3/channels", params={"part": "snippet,statistics", "id": channel_id, "key": key}, timeout=30)
-    r.raise_for_status()
-    items = r.json().get("items", [])
-    if not items:
-        raise RuntimeError("YouTube API returned no channel for YOUTUBE_CHANNEL_ID")
-    return items[0]
+def connect() -> requests.Session:
+    """A session that waits and tries again when YouTube is briefly unavailable.
+
+    Sending the same banner twice is harmless, so uploads are retried as well.
+    """
+    session = requests.Session()
+    retry = Retry(total=4, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504),
+                  allowed_methods=None, raise_on_status=False)
+    session.mount("https://", HTTPAdapter(max_retries=retry))
+    return session
 
 
-def api(method: str, url: str, **kwargs) -> dict:
-    r = requests.request(method, url, timeout=120, **kwargs)
+def api(session: requests.Session, method: str, url: str, **kwargs) -> dict:
+    r = session.request(method, url, timeout=120, **kwargs)
     if not r.ok:
         hint = ""
         if "invalid_grant" in r.text:
@@ -60,44 +65,61 @@ def api(method: str, url: str, **kwargs) -> dict:
     return r.json()
 
 
-def own_branding(headers: dict, channel_id: str) -> dict:
-    items = api("GET", "https://www.googleapis.com/youtube/v3/channels", headers=headers,
-                params={"part": "brandingSettings", "mine": "true"}).get("items", [])
-    match = next((item for item in items if item["id"] == channel_id), None)
-    if not match:
-        raise RuntimeError("The signed-in Google account is not the channel in YOUTUBE_CHANNEL_ID. Run get_token.py and pick that channel.")
-    return match.get("brandingSettings", {})
-
-
-def upload(channel_id: str) -> str | None:
-    """Publish out/banner-full.png and return the address YouTube serves it from."""
-    token = api("POST", "https://oauth2.googleapis.com/token", data={
+def sign_in(session: requests.Session) -> None:
+    missing = [n for n in ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN") if not os.environ.get(n)]
+    if missing:
+        raise RuntimeError(f"Add these repository secrets: {', '.join(missing)}")
+    token = api(session, "POST", "https://oauth2.googleapis.com/token", data={
         "client_id": os.environ["GOOGLE_CLIENT_ID"],
         "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
         "refresh_token": os.environ["YOUTUBE_REFRESH_TOKEN"],
         "grant_type": "refresh_token",
     })
-    headers = {"Authorization": f"Bearer {token['access_token']}"}
-    before = own_branding(headers, channel_id).get("image", {}).get("bannerExternalUrl")
-    uploaded = api("POST", "https://www.googleapis.com/upload/youtube/v3/channelBanners/insert",
-                   params={"uploadType": "media"}, headers={**headers, "Content-Type": "image/png"},
+    session.headers["Authorization"] = f"Bearer {token['access_token']}"
+
+
+def own_channel(session: requests.Session, part: str) -> dict:
+    """The signed-in channel. YOUTUBE_CHANNEL_ID is optional and guards against
+    signing in to the wrong one.
+
+    The count comes from here, not from an API key: YouTube only lets an app keep
+    a channel's count for longer than 30 days if its owner has authorized it.
+    """
+    items = api(session, "GET", CHANNELS, params={"part": part, "mine": "true"}).get("items", [])
+    wanted = os.environ.get("YOUTUBE_CHANNEL_ID", "").strip()
+    match = next((item for item in items if not wanted or item["id"] == wanted), None)
+    if not match:
+        raise RuntimeError("The signed-in Google account is not the channel in YOUTUBE_CHANNEL_ID. Run get_token.py and pick that channel."
+                           if wanted else "The signed-in Google account has no YouTube channel. Run get_token.py and pick the channel.")
+    return match
+
+
+def banner_url(channel: dict) -> str | None:
+    return channel.get("brandingSettings", {}).get("image", {}).get("bannerExternalUrl")
+
+
+def upload(session: requests.Session, before: str | None) -> str | None:
+    """Publish out/banner-full.png and return the address YouTube serves it from."""
+    uploaded = api(session, "POST", "https://www.googleapis.com/upload/youtube/v3/channelBanners/insert",
+                   params={"uploadType": "media"}, headers={"Content-Type": "image/png"},
                    data=OUT.read_bytes())
     # The upload is documented to set the banner by itself. Check that it did.
     for attempt in range(6):
         time.sleep(5)
-        now = own_branding(headers, channel_id).get("image", {}).get("bannerExternalUrl")
+        now = banner_url(own_channel(session, "brandingSettings"))
         if now and now != before:
             print("YouTube channel banner updated.")
             return now
         debug(f"Check {attempt + 1}: YouTube still shows the old banner address")
     # Otherwise attach it explicitly. This request clears any channel setting it
     # leaves out (description, keywords...), so send the current ones back too.
-    api("PUT", "https://www.googleapis.com/youtube/v3/channels", params={"part": "brandingSettings"},
-        headers=headers, json={"id": channel_id, "brandingSettings": {
-            "channel": own_branding(headers, channel_id)["channel"],
+    channel = own_channel(session, "brandingSettings")
+    api(session, "PUT", CHANNELS, params={"part": "brandingSettings"}, json={
+        "id": channel["id"], "brandingSettings": {
+            "channel": channel["brandingSettings"]["channel"],
             "image": {"bannerExternalUrl": uploaded["url"]}}})
     print("YouTube channel banner updated through channel settings.")
-    return own_branding(headers, channel_id).get("image", {}).get("bannerExternalUrl")
+    return banner_url(own_channel(session, "brandingSettings"))
 
 
 def check_live(url: str | None, rendered: Image.Image, previous: Image.Image) -> bool | None:
@@ -147,13 +169,19 @@ def write_summary(text: str) -> None:
         with open(path, "a", encoding="utf-8") as f:
             f.write(text + "\n")
 
+
 def load_history() -> list[dict]:
     return json.loads(HISTORY.read_text()) if HISTORY.exists() else []
 
 
+def entry_before(day: str) -> dict | None:
+    """The newest entry before this day, whatever order the file is in."""
+    return max((e for e in load_history() if e["date"] < day), key=lambda e: e["date"], default=None)
+
+
 def last_change(subscribers: int, day: str) -> dict:
     """How the count moved since the newest entry before this day, for winter.render."""
-    last = next((e for e in load_history() if e["date"] < day), None)
+    last = entry_before(day)
     if not last:
         return {}
     return {"change": subscribers - last["subscribers"], "since": date.fromisoformat(last["date"])}
@@ -163,46 +191,52 @@ def record_history(now: datetime, subscribers: int, goal: int) -> None:
     """Keep one entry per Central calendar day, newest first."""
     today = now.date().isoformat()
     entries = [e for e in load_history() if e["date"] != today]
-    entries.insert(0, {"date": today, "subscribers": subscribers, "goal": goal})
+    entries.append({"date": today, "subscribers": subscribers, "goal": goal})
+    entries.sort(key=lambda e: e["date"], reverse=True)
     HISTORY.write_text(json.dumps(entries, indent=2) + "\n")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--upload", action="store_true", required=True, help="Publish to the channel")
-    parser.add_argument("--force", action="store_true", help="Upload now, whatever the time")
+    parser.add_argument("--force", action="store_true", help="Upload now, even if today's banner is already up")
     args = parser.parse_args()
     now = datetime.now(TZ)
-    # GitHub often starts scheduled jobs late, so accept any morning hour, once a day.
-    done = any(e["date"] == now.date().isoformat() for e in load_history())
-    if not args.force and (now.hour >= 12 or done):
-        print(f"Skip: it is {now:%H:%M} in Central time, or today's banner is already up.")
+    # The schedule tries several times a day, because GitHub often starts jobs hours
+    # late. The first run that works records the day, and the others stop here.
+    today = now.date().isoformat()
+    if not args.force and any(e["date"] == today for e in load_history()):
+        print(f"Skip: the banner for {today} is already up.")
         return 0
-    report = {"date": now.date().isoformat(), "started_at": now.isoformat(timespec="seconds"),
+    report = {"date": today, "started_at": now.isoformat(timespec="seconds"),
               "published": False, "live_check": None}
-    stage = "reading the subscriber count"
+    stage = "signing in to YouTube"
     try:
-        channel_id = os.environ.get("YOUTUBE_CHANNEL_ID", "").strip()
-        if not channel_id:
-            raise RuntimeError("Set the YOUTUBE_CHANNEL_ID repository variable")
-        channel = fetch_channel(channel_id)
+        session = connect()
+        sign_in(session)
+
+        stage = "reading the subscriber count"
+        channel = own_channel(session, "snippet,statistics,brandingSettings")
         subscribers = int(channel["statistics"]["subscriberCount"])
-        goal = winter.goal_for(subscribers)
+        last = entry_before(today)
+        goal = winter.goal_for(subscribers, last and last["subscribers"])
         snippet = channel.get("snippet", {})
-        report.update(subscribers=subscribers, goal=goal, handle=winter.HANDLE,
+        report.update(subscribers=subscribers, goal=goal, goal_reached=subscribers >= goal, handle=winter.HANDLE,
                       channel_title=snippet.get("title"),
                       avatar=snippet.get("thumbnails", {}).get("medium", {}).get("url"))
 
         stage = "drawing the banner"
         OUT_DIR.mkdir(exist_ok=True)
-        moved = last_change(subscribers, report["date"])
+        moved = last_change(subscribers, today)
         rendered = winter.render(subscribers, goal, now, **moved)
         rendered.save(OUT, "PNG", optimize=True)
         change = f"{moved['change']:+,} since {moved['since']}" if moved else "no earlier count"
         print(f"Rendered banner: {subscribers:,} / {goal:,} ({change})")
+        if subscribers >= goal:
+            print(f"::notice::Goal reached: {goal:,} subscribers!")
 
         stage = "publishing to YouTube"
-        url = upload(channel_id)
+        url = upload(session, banner_url(channel))
         report["published"] = True
     except Exception:
         write_report(**report, failed_while=stage)
@@ -211,7 +245,6 @@ def main() -> int:
 
     # The banner is up. A problem while checking it must not fail the run.
     try:
-        last = next((e for e in load_history() if e["date"] != report["date"]), None)
         previous = (winter.render(last["subscribers"], last["goal"], datetime.fromisoformat(last["date"]),
                                   **last_change(last["subscribers"], last["date"]))
                     if last else winter.render(max(subscribers - 1, 0), goal, now - timedelta(days=1)))

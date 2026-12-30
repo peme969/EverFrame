@@ -16,55 +16,97 @@
 <meta property="og:image" content="https://everframe.peme969.dev/img/social.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "EverFrame", "url": "https://everframe.peme969.dev/", "description": "EverFrame redraws a YouTube channel banner every day with the current subscriber count and progress to the next goal."}</script>
+<link rel="preload" href="/banner/scene.webp" as="image" type="image/webp">
 <link rel="stylesheet" href="/styles.css">
+<script type="module" src="/home.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="sky">
+<header class="sky home-sky">
   <div class="wrap bar">
     <a class="brand" href="/"><img src="/img/icon.png" width="44" height="44" alt="">EverFrame</a>
     <nav aria-label="Main"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/peme969/peme969-youtube-banner">Source code</a></nav>
   </div>
-  <figure class="banner">
-    <img src="/img/sample-banner.webp" width="2560" height="1440" alt="Sample EverFrame banner: a snow-capped glass bar partly filled with ice, reading 312 of 500 subscribers, 62.4 percent.">
-    <svg class="drift" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46C150 14 330 10 520 34s330 34 520 10 300-22 400-4v40H0z"/></svg>
-  </figure>
+  <div class="hero">
+    <div class="wrap pitch">
+      <h1>EverFrame keeps a YouTube banner up to date</h1>
+      <p>Once a day it reads the subscriber count, draws a new banner and puts it on the channel.</p>
+    </div>
+    <div class="stage" data-device="computer">
+      <div class="world">
+        <img src="/banner/scene.webp" width="2560" height="1440" alt="">
+        <canvas width="2560" height="1440" role="img" aria-label="Preview of the EverFrame banner"></canvas>
+        <noscript><img src="/img/sample-banner.webp" width="2560" height="1440" alt="Sample EverFrame banner: a snow-capped glass bar partly filled with ice, reading 312 of 500 subscribers, 62.4 percent."></noscript>
+        <div class="frame"></div>
+        <input class="ice" type="range" min="0" max="500" value="0" aria-label="Subscribers to show in the preview" hidden>
+      </div>
+    </div>
+    <form class="wrap controls" hidden>
+      <fieldset class="devices">
+        <legend>See what each screen shows</legend>
+        <label><input type="radio" name="device" value="tv"><span>TV</span></label>
+        <label><input type="radio" name="device" value="computer"><span>Computer</span></label>
+        <label><input type="radio" name="device" value="tablet"><span>Tablet</span></label>
+        <label><input type="radio" name="device" value="phone"><span>Phone</span></label>
+      </fieldset>
+      <div class="try">
+        <label for="count">Drag the ice, or type a count</label>
+        <div><input id="count" type="number" inputmode="numeric" min="0" max="100000000" step="1"><button type="button" class="reset">Show today’s</button></div>
+      </div>
+      <p class="say" role="status"></p>
+    </form>
+  </div>
+  <svg class="drift" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46C150 14 330 10 520 34s330 34 520 10 300-22 400-4v40H0z"/></svg>
 </header>
 <main id="main" class="wrap home">
-  <div class="intro">
+  <section class="intro" aria-labelledby="now">
     <div>
-      <h1>EverFrame</h1>
-      <p class="lead">EverFrame keeps a YouTube channel’s banner up to date. Once a day it reads the subscriber count, draws a new banner showing progress to the next goal, and puts it on the channel.</p>
-    </div>
-    <div class="side">
-      <p>The picture above is a sample drawn by EverFrame. The subscriber count in it is an example. Real counts come from YouTube.</p>
+      <h2 id="now">On the channel now</h2>
       <p>EverFrame runs on <a href="https://www.youtube.com/@peme969">@peme969</a>, its creator’s own channel. There is no public sign-up.</p>
     </div>
-  </div>
+    <div class="now">
+      <p class="fallback">See the current banner on <a href="https://www.youtube.com/@peme969">the channel</a>.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="reading">
+    <h2 id="reading">Reading the banner</h2>
+    <dl class="facts">
+      <dt>Ice</dt><dd>Fills the glass bar toward the next goal: 500, 1,000, 2,500 and so on.</dd>
+      <dt>Green or red number</dt><dd>Subscribers gained or lost since the update before.</dd>
+      <dt>Goal day</dt><dd>When a goal is reached, the bar stays full for that day. The next goal starts with the following update.</dd>
+      <dt>Placement</dt><dd>YouTube crops the same image differently on every screen, so all of the text sits in the part that phones show too.</dd>
+    </dl>
+  </section>
 
   <section aria-labelledby="how">
     <h2 id="how">What happens each day</h2>
     <ol class="steps">
-      <li><h3>Read the count</h3><p>Just after midnight Central time, EverFrame asks YouTube for the channel’s subscriber count.</p></li>
-      <li><h3>Draw the banner</h3><p>It fills the bar toward the next goal, such as 500 or 1,000, and adds the count, percentage and date.</p></li>
-      <li><h3>Update the channel</h3><p>It uploads the image and checks that YouTube is showing the new banner.</p></li>
+      <li><h3>Read the count</h3><p>After midnight Central time, EverFrame asks YouTube for the channel’s subscriber count.</p></li>
+      <li><h3>Draw the banner</h3><p>It pours the ice and adds the count, the change, the percentage and the date.</p></li>
+      <li><h3>Update the channel</h3><p>It uploads the image, then downloads what YouTube is showing to check that it’s the new one. If something goes wrong, it tries again later in the day.</p></li>
     </ol>
   </section>
 
   <section aria-labelledby="access">
     <h2 id="access">What EverFrame does with Google access</h2>
-    <p class="measure">YouTube only lets an app change a banner if the channel’s owner signs in with Google and approves it. Google describes the permission as managing your YouTube account. EverFrame uses it only for the banner.</p>
-    <dl class="access">
-      <dt>Subscriber count</dt><dd>Read once a day and shown on the banner. The date, count and goal are saved in a public history file.</dd>
+    <div>
+    <p>YouTube only lets an app change a banner if the channel’s owner signs in with Google and approves it. Google describes the permission as managing your YouTube account. EverFrame uses it only for the banner.</p>
+    <dl class="facts">
+      <dt>Subscriber count</dt><dd>Read once a day and shown on the banner. The date, count and goal are saved in a public history file, which this page shows too.</dd>
       <dt>Channel branding settings</dt><dd>Read to confirm that it’s the right channel and that the new banner is live. If YouTube doesn’t apply the banner by itself, EverFrame sets it and sends the other settings back as they were.</dd>
       <dt>Channel banner</dt><dd>Replaced with the new image.</dd>
     </dl>
-    <p class="measure">EverFrame does not touch videos, comments, playlists or subscriptions. It does not sell data or show ads. The <a href="/privacy">privacy policy</a> has the details, including how to remove access at any time.</p>
+    <p>EverFrame does not touch videos, comments, playlists or subscriptions. It does not sell data or show ads. The <a href="/privacy">privacy policy</a> has the details, including how to remove access at any time.</p>
+    </div>
   </section>
 
   <section aria-labelledby="open">
     <h2 id="open">See how it works</h2>
-    <p class="measure">All of the code that reads the count, draws the banner and uploads it is <a href="https://github.com/peme969/peme969-youtube-banner">public on GitHub</a>. For questions, write to <!--email_off--><a href="mailto:me@peme969.dev">me@peme969.dev</a><!--/email_off-->.</p>
+    <div>
+      <p>All of the code that reads the count, draws the banner and uploads it is <a href="https://github.com/peme969/peme969-youtube-banner">public on GitHub</a>. The <a href="https://github.com/peme969/peme969-youtube-banner#setup">setup guide</a> there lists every step and setting.</p>
+      <p>For questions, write to <!--email_off--><a href="mailto:me@peme969.dev">me@peme969.dev</a><!--/email_off-->.</p>
+    </div>
   </section>
 </main>
 <footer>
